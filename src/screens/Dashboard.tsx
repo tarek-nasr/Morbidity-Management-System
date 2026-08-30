@@ -1,0 +1,468 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Morbidit_morbiditycasesService } from '../generated/services/Morbidit_morbiditycasesService';
+import { Morbidit_maiscoringsService } from '../generated/services/Morbidit_maiscoringsService';
+import { Morbidit_peerreviewsService } from '../generated/services/Morbidit_peerreviewsService';
+import { Morbidit_morbidityattendeesService } from '../generated/services/Morbidit_morbidityattendeesService';
+import { Morbidit_morbiditypitfallsesService } from '../generated/services/Morbidit_morbiditypitfallsesService';
+import { Morbidit_capaactionsesService } from '../generated/services/Morbidit_capaactionsesService';
+import { Morbidit_capasService } from '../generated/services/Morbidit_capasService';
+import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
+import type { Morbidit_maiscorings } from '../generated/models/Morbidit_maiscoringsModel';
+import type { Morbidit_peerreviews } from '../generated/models/Morbidit_peerreviewsModel';
+import type { Morbidit_morbidityattendees } from '../generated/models/Morbidit_morbidityattendeesModel';
+import type { Morbidit_morbiditypitfallses } from '../generated/models/Morbidit_morbiditypitfallsesModel';
+import type { Morbidit_capaactionses } from '../generated/models/Morbidit_capaactionsesModel';
+import type { Morbidit_capas } from '../generated/models/Morbidit_capasModel';
+import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
+import { getPatientsByIds } from '../lib/patients';
+import { splitDiagnoses, round2 } from '../lib/format';
+import { RISK_BUCKETS, riskBucketKey } from '../lib/maiEngine';
+import { TRIGGER_LABEL } from '../lib/optionSets';
+import { useToast } from '../lib/useToast';
+import MultiSelect from '../components/MultiSelect';
+
+type TypeFilter = 'all' | 'review' | 'full';
+
+const OVERALL_LABEL: Record<number, string> = {
+  415920000: 'Care was appropriate',
+  415920001: 'Care was suboptimal',
+  415920002: 'Care was significantly deficient',
+  415920003: 'Negligent',
+};
+const CAUSALITY_OP_LABEL: Record<number, string> = {
+  415920000: 'Pitfalls directly caused morbidity',
+  415920001: 'Pitfalls partially contributed',
+  415920002: 'Morbidity would have occurred regardless',
+};
+const ERRORTYPE_LABEL: Record<number, string> = {
+  415920000: 'Patient Related Factor',
+  415920001: 'Human Error — First Time',
+  415920002: 'Human Error — Repeated',
+  415920003: 'System/Process — First Time',
+  415920004: 'System/Process — Repeated',
+  415920005: 'Deviation — First Time',
+  415920006: 'Deviation — Repeated',
+  415920007: 'Negligence',
+};
+const CAPA_STATUS_LABEL: Record<number, string> = {
+  415920000: 'Not Started',
+  415920001: 'In Progress',
+  415920002: 'Completed',
+  415920003: 'Pending Verification',
+  415920004: 'Closed',
+};
+const CAPA_OPEN_STATUSES = [415920000, 415920001, 415920003];
+
+interface CountRow {
+  label: string;
+  count: number;
+}
+
+function countBy<T>(arr: T[], field: keyof T, labelMap?: Record<number, string>): CountRow[] {
+  const counts: Record<string, number> = {};
+  arr.forEach((r) => {
+    const v = r[field];
+    if (v == null) return;
+    const key = String(v);
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return Object.entries(counts)
+    .map(([k, count]) => ({ label: (labelMap && labelMap[Number(k)]) || k, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+function KpiCard({ icon, label, value, dim }: { icon: string; label: string; value: string | number; dim?: boolean }) {
+  return (
+    <div className="ov-card">
+      <div className="ov-lbl">
+        <i className={'fa ' + icon + ' ov-fa-icon'} />
+        {label}
+      </div>
+      <div className={'ov-val' + (dim ? ' dim' : '')}>{value}</div>
+    </div>
+  );
+}
+
+function BarSection({ title, icon, rows, emptyText }: { title: string; icon: string; rows: CountRow[]; emptyText: string }) {
+  if (!rows.length) {
+    return (
+      <div className="bento">
+        <div className="bento-title">
+          <i className={'fa ' + icon} style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+          {title}
+        </div>
+        <div className="dash-note">{emptyText}</div>
+      </div>
+    );
+  }
+  const max = Math.max(...rows.map((r) => r.count));
+  return (
+    <div className="bento">
+      <div className="bento-title">
+        <i className={'fa ' + icon} style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+        {title}
+      </div>
+      {rows.map((r) => {
+        const pct = max > 0 ? Math.round((r.count / max) * 100) : 0;
+        return (
+          <div className="kpi-bar-row" key={r.label}>
+            <div className="kpi-bar-label" title={r.label}>
+              {r.label}
+            </div>
+            <div className="kpi-bar-track">
+              <div className="kpi-bar-fill" style={{ width: `${pct}%`, background: 'var(--brand-gold)' }} />
+            </div>
+            <div className="kpi-bar-count">{r.count}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [cases, setCases] = useState<Morbidit_morbiditycases[]>([]);
+  const [patients, setPatients] = useState<Record<string, Ipd_visits>>({});
+  const [mai, setMai] = useState<Morbidit_maiscorings[]>([]);
+  const [peer, setPeer] = useState<Morbidit_peerreviews[]>([]);
+  const [attendee, setAttendee] = useState<Morbidit_morbidityattendees[]>([]);
+  const [pitfalls, setPitfalls] = useState<Morbidit_morbiditypitfallses[]>([]);
+  const [capaActions, setCapaActions] = useState<Morbidit_capaactionses[]>([]);
+  const [capas, setCapas] = useState<Morbidit_capas[]>([]);
+
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [bu, setBu] = useState<string[]>([]);
+  const [specialty, setSpecialty] = useState<string[]>([]);
+  const [diagnosis, setDiagnosis] = useState<string[]>([]);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [casesRes, maiRes, peerRes, attendeeRes, pitfallsRes, capaActionsRes, capasRes] = await Promise.all([
+        Morbidit_morbiditycasesService.getAll({
+          select: ['morbidit_morbiditycaseid', 'morbidit_typeofinvestigation', 'morbidit_morbiditytrigger', 'createdon', '_morbidit_patient_value'],
+          top: 5000,
+        }),
+        Morbidit_maiscoringsService.getAll({ select: ['morbidit_maiscoringid', 'morbidit_maitotalscoring', '_morbidit_morbiditycase_value'], top: 5000 }),
+        Morbidit_peerreviewsService.getAll({ select: ['morbidit_causalityopinion', 'morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 }),
+        Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_meetingacceptance', '_morbidit_morbiditycase_value'], top: 5000 }),
+        Morbidit_morbiditypitfallsesService.getAll({ select: ['morbidit_errortype', 'morbidit_causality', '_morbidit_maiscoring_value'], top: 5000 }),
+        Morbidit_capaactionsesService.getAll({ select: ['morbidit_capaactionstatus', 'morbidit_deadline', '_morbidit_capa_value'], top: 5000 }),
+        Morbidit_capasService.getAll({ select: ['morbidit_capaid', '_morbidit_morbiditycase_value'], top: 5000 }),
+      ]);
+      const c = casesRes.data || [];
+      setCases(c);
+      setMai(maiRes.data || []);
+      setPeer(peerRes.data || []);
+      setAttendee(attendeeRes.data || []);
+      setPitfalls(pitfallsRes.data || []);
+      setCapaActions(capaActionsRes.data || []);
+      setCapas(capasRes.data || []);
+      const patientIds = c.map((x) => x._morbidit_patient_value).filter((v): v is string => !!v);
+      setPatients(await getPatientsByIds(patientIds));
+    } catch (e) {
+      toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const buOptions = useMemo(() => {
+    const seen = new Set<string>();
+    Object.values(patients).forEach((p) => p.ipd_bu && seen.add(p.ipd_bu));
+    return Array.from(seen).sort();
+  }, [patients]);
+  const specialtyOptions = useMemo(() => {
+    const seen = new Set<string>();
+    Object.values(patients).forEach((p) => p.ipd_mainspecialty && seen.add(p.ipd_mainspecialty));
+    return Array.from(seen).sort();
+  }, [patients]);
+  const diagnosisOptions = useMemo(() => {
+    const seen = new Set<string>();
+    Object.values(patients).forEach((p) => splitDiagnoses(p.ipd_diagnosis).forEach((d) => seen.add(d)));
+    return Array.from(seen).sort();
+  }, [patients]);
+
+  const filteredCases = useMemo(() => {
+    return cases.filter((c) => {
+      const typeOk =
+        typeFilter === 'all' ||
+        (typeFilter === 'review' && c.morbidit_typeofinvestigation === 415920000) ||
+        (typeFilter === 'full' && c.morbidit_typeofinvestigation === 415920001);
+      if (!typeOk) return false;
+      const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
+      if (bu.length && !bu.includes(p?.ipd_bu || '')) return false;
+      if (specialty.length && !specialty.includes(p?.ipd_mainspecialty || '')) return false;
+      if (diagnosis.length) {
+        const caseDiags = splitDiagnoses(p?.ipd_diagnosis);
+        if (!diagnosis.some((d) => caseDiags.includes(d))) return false;
+      }
+      if (dateFrom) {
+        const fromStart = new Date(dateFrom + 'T00:00:00');
+        if (!c.createdon || new Date(c.createdon) < fromStart) return false;
+        if (!dateTo) {
+          const fromEnd = new Date(dateFrom + 'T23:59:59');
+          if (new Date(c.createdon) > fromEnd) return false;
+        }
+      }
+      if (dateTo) {
+        if (!c.createdon || new Date(c.createdon) > new Date(dateTo + 'T23:59:59')) return false;
+      }
+      return true;
+    });
+  }, [cases, patients, typeFilter, bu, specialty, diagnosis, dateFrom, dateTo]);
+
+  const stats = useMemo(() => {
+    const caseIds = new Set(filteredCases.map((c) => c.morbidit_morbiditycaseid));
+    const maiRows = mai.filter((m) => m._morbidit_morbiditycase_value && caseIds.has(m._morbidit_morbiditycase_value));
+    const peerRows = peer.filter((p) => p._morbidit_morbiditycase_value && caseIds.has(p._morbidit_morbiditycase_value));
+    const attendeeRows = attendee.filter((a) => a._morbidit_morbiditycase_value && caseIds.has(a._morbidit_morbiditycase_value));
+    const maiIds = new Set(maiRows.map((m) => m.morbidit_maiscoringid));
+    const pitfallRows = pitfalls.filter((p) => p._morbidit_maiscoring_value && maiIds.has(p._morbidit_maiscoring_value));
+    const capaIds = new Set(capas.filter((c) => c._morbidit_morbiditycase_value && caseIds.has(c._morbidit_morbiditycase_value)).map((c) => c.morbidit_capaid));
+    const capaActionRows = capaActions.filter((a) => a._morbidit_capa_value && capaIds.has(a._morbidit_capa_value));
+
+    const total = filteredCases.length;
+    const review = filteredCases.filter((c) => c.morbidit_typeofinvestigation === 415920000).length;
+    const full = total - review;
+    const now = new Date();
+    const thisMonth = filteredCases.filter((c) => c.createdon && new Date(c.createdon).getFullYear() === now.getFullYear() && new Date(c.createdon).getMonth() === now.getMonth()).length;
+
+    const scored = maiRows.filter((m) => m.morbidit_maitotalscoring != null);
+    const avgMai = scored.length ? round2(scored.reduce((s, m) => s + (m.morbidit_maitotalscoring || 0), 0) / scored.length) : null;
+
+    const openCapa = capaActionRows.filter((a) => a.morbidit_capaactionstatus != null && CAPA_OPEN_STATUSES.includes(a.morbidit_capaactionstatus)).length;
+    const overdueCapa = capaActionRows.filter(
+      (a) => a.morbidit_deadline && new Date(a.morbidit_deadline) < now && a.morbidit_capaactionstatus != null && CAPA_OPEN_STATUSES.includes(a.morbidit_capaactionstatus)
+    ).length;
+    const meetingsPending = attendeeRows.filter((a) => a.morbidit_meetingacceptance !== true && a.morbidit_meetingacceptance !== false).length;
+
+    const riskCounts: Record<string, number> = {};
+    scored.forEach((m) => {
+      const k = riskBucketKey(m.morbidit_maitotalscoring);
+      if (k) riskCounts[k] = (riskCounts[k] || 0) + 1;
+    });
+
+    const triggerCounts: Record<number, number> = {};
+    filteredCases.forEach((c) => {
+      (c.morbidit_morbiditytrigger || []).forEach((v) => {
+        const n = parseInt(String(v), 10);
+        if (!TRIGGER_LABEL[n]) return;
+        triggerCounts[n] = (triggerCounts[n] || 0) + 1;
+      });
+    });
+    const triggerRows: CountRow[] = Object.entries(triggerCounts)
+      .map(([k, count]) => ({ label: TRIGGER_LABEL[Number(k)], count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const specCounts: Record<string, number> = {};
+    filteredCases.forEach((c) => {
+      const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
+      const spec = p?.ipd_mainspecialty;
+      if (!spec) return;
+      specCounts[spec] = (specCounts[spec] || 0) + 1;
+    });
+    const specRows: CountRow[] = Object.entries(specCounts)
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const overallRows = countBy(peerRows, 'morbidit_overallopinion', OVERALL_LABEL);
+    const causalityRows = countBy(peerRows, 'morbidit_causalityopinion', CAUSALITY_OP_LABEL);
+
+    const contributing = pitfallRows.filter((p) => p.morbidit_causality === 415920000).length;
+    const nonContributing = pitfallRows.filter((p) => p.morbidit_causality === 415920001).length;
+    const causalitySplitRows: CountRow[] = pitfallRows.length ? [{ label: 'Contributing', count: contributing }, { label: 'Non-Contributing', count: nonContributing }] : [];
+    const errorTypeRows = countBy(pitfallRows, 'morbidit_errortype', ERRORTYPE_LABEL);
+
+    const capaStatusRows = countBy(capaActionRows, 'morbidit_capaactionstatus', CAPA_STATUS_LABEL);
+    const meetingRows: CountRow[] = [
+      { label: 'Accepted', count: attendeeRows.filter((a) => a.morbidit_meetingacceptance === true).length },
+      { label: 'Rejected', count: attendeeRows.filter((a) => a.morbidit_meetingacceptance === false).length },
+      { label: 'Pending', count: meetingsPending },
+    ];
+
+    return {
+      total,
+      review,
+      full,
+      thisMonth,
+      avgMai,
+      openCapa,
+      overdueCapa,
+      meetingsPending,
+      riskCounts,
+      maiTotal: maiRows.length,
+      scoredCount: scored.length,
+      triggerRows,
+      specRows,
+      overallRows,
+      causalityRows,
+      causalitySplitRows,
+      errorTypeRows,
+      capaStatusRows,
+      meetingRows,
+      hasPitfalls: pitfallRows.length > 0,
+    };
+  }, [filteredCases, mai, peer, attendee, pitfalls, capaActions, capas, patients]);
+
+  function clearFilters() {
+    setBu([]);
+    setSpecialty([]);
+    setDiagnosis([]);
+    setDateFrom('');
+    setDateTo('');
+  }
+
+  return (
+    <div className="wrap">
+      <div className="page-header">
+        <div>
+          <div className="ph-title">Insights Dashboard</div>
+          <div className="ph-sub">
+            {loading ? 'Loading metrics…' : `${stats.total} total cases · ${stats.full} morbidity review case${stats.full !== 1 ? 's' : ''} · ${stats.review} case review-only`}
+          </div>
+        </div>
+        <button className="btn btn-outline btn-sm" onClick={load} title="Refresh metrics">
+          <i className="fa fa-rotate-right" /> Refresh
+        </button>
+      </div>
+
+      <div className="filter-tabs">
+        <button className={'ftab' + (typeFilter === 'all' ? ' active' : '')} onClick={() => setTypeFilter('all')}>
+          All Cases
+        </button>
+        <button className={'ftab' + (typeFilter === 'review' ? ' active' : '')} onClick={() => setTypeFilter('review')}>
+          Case Review
+        </button>
+        <button className={'ftab' + (typeFilter === 'full' ? ' active' : '')} onClick={() => setTypeFilter('full')}>
+          Morbidity Review
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
+        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+          <label className="field-lbl">BU</label>
+          <MultiSelect placeholder="All BUs" options={buOptions} selected={bu} onChange={setBu} />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+          <label className="field-lbl">Specialty</label>
+          <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+          <label className="field-lbl">Diagnosis</label>
+          <MultiSelect placeholder="All Diagnoses" options={diagnosisOptions} selected={diagnosis} onChange={setDiagnosis} />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
+          <label className="field-lbl">Created From</label>
+          <input
+            className="field-input"
+            type="date"
+            max={new Date().toISOString().slice(0, 10)}
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              if (!e.target.value) setDateTo('');
+            }}
+          />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
+          <label className="field-lbl">Created To</label>
+          <input
+            className="field-input"
+            type="date"
+            disabled={!dateFrom}
+            min={dateFrom}
+            max={new Date().toISOString().slice(0, 10)}
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
+        </div>
+        <button className="btn btn-outline btn-sm" style={{ height: 37 }} onClick={clearFilters}>
+          Clear Filters
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="empty">
+          <div className="empty-icon">
+            <svg className="icon" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div className="empty-title">Loading dashboard…</div>
+          <div className="empty-sub">Computing metrics from cases, peer reviews, MAI scoring, and CAPA actions.</div>
+        </div>
+      ) : (
+        <>
+          <div className="dash-grid">
+            <KpiCard icon="fa-folder-open" label="Total Cases" value={stats.total} />
+            <KpiCard icon="fa-file-medical" label="Morbidity Review Cases" value={stats.full} />
+            <KpiCard icon="fa-clipboard-check" label="Case Review Only" value={stats.review} />
+            <KpiCard icon="fa-calendar-day" label="Cases This Month" value={stats.thisMonth} />
+            <KpiCard icon="fa-gauge-high" label="Average MAI Score" value={stats.avgMai ?? '—'} dim={stats.avgMai == null} />
+            <KpiCard icon="fa-list-check" label="Open CAPA Actions" value={stats.openCapa} />
+            <KpiCard icon="fa-triangle-exclamation" label="Overdue CAPA Actions" value={stats.overdueCapa} dim={stats.overdueCapa === 0} />
+            <KpiCard icon="fa-user-clock" label="Meetings Pending" value={stats.meetingsPending} />
+          </div>
+
+          <div className="bento">
+            <div className="bento-title">
+              <i className="fa fa-chart-pie" style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+              MAI Risk Matrix Distribution
+            </div>
+            <table className="risk-table">
+              <tbody>
+                {RISK_BUCKETS.map((b) => {
+                  const count = stats.riskCounts[b.key] || 0;
+                  return (
+                    <tr key={b.key} style={{ background: b.bg }}>
+                      <td style={{ font: '700 12px var(--mono)', color: b.fg, width: 90 }}>{b.range}</td>
+                      <td style={{ font: '700 12px var(--sans)', color: b.fg }}>{b.label}</td>
+                      <td style={{ font: '800 13px var(--mono)', color: b.fg }}>
+                        {count} case{count !== 1 ? 's' : ''}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="dash-note">
+              {stats.scoredCount} of {stats.maiTotal} MAI records have a completed total score.
+            </div>
+          </div>
+
+          <BarSection title="Top Triggers" icon="fa-bolt" rows={stats.triggerRows} emptyText="No triggers recorded yet." />
+          <BarSection title="Cases by Specialty" icon="fa-hospital" rows={stats.specRows} emptyText="No specialty data available." />
+
+          <div className="dash-sub-grid">
+            <BarSection title="Overall Clinical Opinion" icon="fa-user-doctor" rows={stats.overallRows} emptyText="No peer review opinions recorded yet." />
+            <BarSection title="Causality Opinion" icon="fa-diagram-project" rows={stats.causalityRows} emptyText="No peer review opinions recorded yet." />
+          </div>
+
+          <div className="dash-sub-grid">
+            <BarSection title="Pitfall Causality" icon="fa-triangle-exclamation" rows={stats.causalitySplitRows} emptyText="No pitfalls recorded yet." />
+            <BarSection title="Pitfall Error Types" icon="fa-list-ol" rows={stats.errorTypeRows} emptyText="No pitfalls recorded yet." />
+          </div>
+
+          <div className="dash-sub-grid">
+            <BarSection title="CAPA Action Status" icon="fa-clipboard-list" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
+            <BarSection title="Meeting Acceptance" icon="fa-calendar-check" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

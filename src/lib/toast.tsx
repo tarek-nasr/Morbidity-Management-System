@@ -1,6 +1,5 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-
-export type ToastType = 'info' | 'success' | 'alert';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { ToastContext, type ToastType } from './useToast';
 
 interface ToastItem {
   id: number;
@@ -8,12 +7,6 @@ interface ToastItem {
   message?: string;
   type: ToastType;
 }
-
-interface ToastContextValue {
-  toast: (title: string, message?: string, type?: ToastType) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -62,10 +55,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast must be used within ToastProvider');
-  return ctx;
 }

@@ -1,0 +1,397 @@
+import { useEffect, useState } from 'react';
+import { ERRORTYPE, CAPA_TYPE, DECISION_OUTCOME, CAPA_STATUS } from '../../lib/optionSets';
+import { minDeadlineDate, isoDate } from '../../lib/format';
+import UserPicker from '../../components/UserPicker';
+
+function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className={'modal-overlay' + (open ? ' active' : '')}>
+      <div className="modal-box">
+        <div className="modal-hdr">
+          <div className="modal-title">{title}</div>
+          <button className="modal-close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export interface PitfallPayload {
+  id?: string;
+  description: string;
+  errortype: number;
+  causality: number;
+  department: string;
+}
+
+export function PitfallModal({
+  open,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  open: boolean;
+  initial?: PitfallPayload | null;
+  onCancel: () => void;
+  onSave: (p: PitfallPayload) => Promise<void>;
+}) {
+  const [description, setDescription] = useState('');
+  const [errortype, setErrortype] = useState('');
+  const [causality, setCausality] = useState('');
+  const [department, setDepartment] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setDescription(initial?.description || '');
+      setErrortype(initial?.errortype != null ? String(initial.errortype) : '');
+      setCausality(initial?.causality != null ? String(initial.causality) : '');
+      setDepartment(initial?.department || '');
+    }
+  }, [open, initial]);
+
+  async function save() {
+    if (!description.trim() || errortype === '' || causality === '') return;
+    if (description.length > 2000 || department.length > 2000) return;
+    setSaving(true);
+    try {
+      await onSave({ id: initial?.id, description: description.trim(), errortype: parseInt(errortype, 10), causality: parseInt(causality, 10), department: department.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title={initial?.id ? 'Edit Pitfall' : 'Add Pitfall'} onClose={onCancel}>
+      <div className="field">
+        <label className="field-lbl">Description *</label>
+        <textarea className="field-input" rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+      <div className="field">
+        <label className="field-lbl">Error Type (PW) *</label>
+        <div className="select-wrap">
+          <select className="field-input" value={errortype} onChange={(e) => setErrortype(e.target.value)}>
+            <option value="">Select…</option>
+            {ERRORTYPE.map(([v, l]) => (
+              <option value={v} key={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <span className="sel-arrow">▼</span>
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-lbl">Causality *</label>
+        <div className="select-wrap">
+          <select className="field-input" value={causality} onChange={(e) => setCausality(e.target.value)}>
+            <option value="">Select…</option>
+            <option value="415920000">Contributing</option>
+            <option value="415920001">Non-Contributing</option>
+          </select>
+          <span className="sel-arrow">▼</span>
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-lbl">Responsible Department</label>
+        <input className="field-input" type="text" maxLength={2000} value={department} onChange={(e) => setDepartment(e.target.value)} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Pitfall'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export interface CapaActionPayload {
+  id?: string;
+  type: number;
+  decisionOutcome: number;
+  action: string;
+  pitfall: number;
+  ownerId: string;
+  ownerName: string;
+  managerId: string;
+  managerName: string;
+  deadline: string;
+  status: number;
+}
+
+export function CapaActionModal({
+  open,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  open: boolean;
+  initial?: Partial<CapaActionPayload> | null;
+  onCancel: () => void;
+  onSave: (p: CapaActionPayload) => Promise<void>;
+}) {
+  const [type, setType] = useState('');
+  const [decisionOutcome, setDecisionOutcome] = useState('');
+  const [action, setAction] = useState('');
+  const [pitfall, setPitfall] = useState('');
+  const [ownerId, setOwnerId] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [managerId, setManagerId] = useState('');
+  const [managerName, setManagerName] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [status, setStatus] = useState('415920000');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setType(initial?.type != null ? String(initial.type) : '');
+      setDecisionOutcome(initial?.decisionOutcome != null ? String(initial.decisionOutcome) : '');
+      setAction(initial?.action || '');
+      setPitfall(initial?.pitfall != null ? String(initial.pitfall) : '');
+      setOwnerId(initial?.ownerId || '');
+      setOwnerName(initial?.ownerName || '');
+      setManagerId(initial?.managerId || '');
+      setManagerName(initial?.managerName || '');
+      setDeadline(initial?.deadline ? isoDate(initial.deadline) : '');
+      setStatus(initial?.status != null ? String(initial.status) : '415920000');
+    }
+  }, [open, initial]);
+
+  async function save() {
+    if (type === '' || decisionOutcome === '' || !action.trim() || pitfall === '' || !ownerId || !managerId || !deadline) return;
+    if (action.length > 2000) return;
+    setSaving(true);
+    try {
+      await onSave({
+        id: initial?.id,
+        type: parseInt(type, 10),
+        decisionOutcome: parseInt(decisionOutcome, 10),
+        action: action.trim(),
+        pitfall: parseInt(pitfall, 10),
+        ownerId,
+        ownerName,
+        managerId,
+        managerName,
+        deadline,
+        status: parseInt(status, 10),
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title={initial?.id ? 'Edit CAPA Action' : 'Add CAPA Action'} onClose={onCancel}>
+      <div className="field">
+        <label className="field-lbl">CAPA Action Type *</label>
+        <div className="select-wrap">
+          <select className="field-input" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="">Select…</option>
+            {CAPA_TYPE.map(([v, l]) => (
+              <option value={v} key={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <span className="sel-arrow">▼</span>
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-lbl">Decision Outcome *</label>
+        <div className="select-wrap">
+          <select className="field-input" value={decisionOutcome} onChange={(e) => setDecisionOutcome(e.target.value)}>
+            <option value="">Select…</option>
+            {DECISION_OUTCOME.map(([v, l]) => (
+              <option value={v} key={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <span className="sel-arrow">▼</span>
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-lbl">Action *</label>
+        <textarea className="field-input" rows={2} maxLength={2000} value={action} onChange={(e) => setAction(e.target.value)} />
+      </div>
+      <div className="field">
+        <label className="field-lbl">Linked Pitfall *</label>
+        <div className="select-wrap">
+          <select className="field-input" value={pitfall} onChange={(e) => setPitfall(e.target.value)}>
+            <option value="">Select…</option>
+            {ERRORTYPE.map(([v, l]) => (
+              <option value={v} key={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <span className="sel-arrow">▼</span>
+        </div>
+      </div>
+      <UserPicker label="Task Owner" required value={ownerId} valueName={ownerName} onChange={(id, name) => { setOwnerId(id); setOwnerName(name); }} />
+      <UserPicker label="Direct Task Owner Manager" required value={managerId} valueName={managerName} onChange={(id, name) => { setManagerId(id); setManagerName(name); }} />
+      <div className="form-grid">
+        <div className="field">
+          <label className="field-lbl">Deadline *</label>
+          <input className="field-input" type="date" min={minDeadlineDate()} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-lbl">Status</label>
+          <div className="select-wrap">
+            <select className="field-input" value={status} onChange={(e) => setStatus(e.target.value)}>
+              {CAPA_STATUS.map(([v, l]) => (
+                <option value={v} key={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <span className="sel-arrow">▼</span>
+          </div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Action'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export interface PhysicianFeedbackPayload {
+  id?: string;
+  physicianName: string;
+  specialty: string;
+  feedback: string;
+}
+
+export function PhysicianFeedbackModal({
+  open,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  open: boolean;
+  initial?: PhysicianFeedbackPayload | null;
+  onCancel: () => void;
+  onSave: (p: PhysicianFeedbackPayload) => Promise<void>;
+}) {
+  const [physicianName, setPhysicianName] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setPhysicianName(initial?.physicianName || '');
+      setSpecialty(initial?.specialty || '');
+      setFeedback(initial?.feedback || '');
+    }
+  }, [open, initial]);
+
+  async function save() {
+    if (!physicianName.trim() || !specialty.trim() || !feedback.trim()) return;
+    if (physicianName.length > 850 || specialty.length > 2000 || feedback.length > 2000) return;
+    setSaving(true);
+    try {
+      await onSave({ id: initial?.id, physicianName: physicianName.trim(), specialty: specialty.trim(), feedback: feedback.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title={initial?.id ? 'Edit Physician Feedback' : 'Add Physician Feedback'} onClose={onCancel}>
+      <div className="field">
+        <label className="field-lbl">Physician Name *</label>
+        <input className="field-input" type="text" maxLength={850} value={physicianName} onChange={(e) => setPhysicianName(e.target.value)} />
+      </div>
+      <div className="field">
+        <label className="field-lbl">Specialty *</label>
+        <textarea className="field-input" rows={2} maxLength={2000} value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
+      </div>
+      <div className="field">
+        <label className="field-lbl">Treating Physician Feedback *</label>
+        <textarea className="field-input" rows={3} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Feedback'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export interface AdditionalRemarkPayload {
+  id?: string;
+  userId: string;
+  userName: string;
+  feedback: string;
+}
+
+export function AdditionalRemarkModal({
+  open,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  open: boolean;
+  initial?: AdditionalRemarkPayload | null;
+  onCancel: () => void;
+  onSave: (p: AdditionalRemarkPayload) => Promise<void>;
+}) {
+  const [userId, setUserId] = useState('');
+  const [userName, setUserName] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setUserId(initial?.userId || '');
+      setUserName(initial?.userName || '');
+      setFeedback(initial?.feedback || '');
+    }
+  }, [open, initial]);
+
+  async function save() {
+    if (!userId || !feedback.trim()) return;
+    if (feedback.length > 2000) return;
+    setSaving(true);
+    try {
+      await onSave({ id: initial?.id, userId, userName, feedback: feedback.trim() });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title={initial?.id ? 'Edit Additional Remark' : 'Add Additional Remark'} onClose={onCancel}>
+      <UserPicker label="User" required value={userId} valueName={userName} onChange={(id, name) => { setUserId(id); setUserName(name); }} />
+      <div className="field" style={{ marginTop: 14 }}>
+        <label className="field-lbl">User Feedback *</label>
+        <textarea className="field-input" rows={3} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Remark'}
+        </button>
+      </div>
+    </Modal>
+  );
+}

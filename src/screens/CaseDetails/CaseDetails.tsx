@@ -1,0 +1,1501 @@
+import { useEffect, useState } from 'react';
+import type { Morbidit_morbidityattendees } from '../../generated/models/Morbidit_morbidityattendeesModel';
+import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_casescenariosModel';
+import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
+import type { Morbidit_clinicalappraisals } from '../../generated/models/Morbidit_clinicalappraisalsModel';
+import type { Morbidit_capas } from '../../generated/models/Morbidit_capasModel';
+import { Morbidit_morbidityattendeesService } from '../../generated/services/Morbidit_morbidityattendeesService';
+import { Morbidit_casescenariosService } from '../../generated/services/Morbidit_casescenariosService';
+import { Morbidit_peerreviewsService } from '../../generated/services/Morbidit_peerreviewsService';
+import { Morbidit_clinicalappraisalsService } from '../../generated/services/Morbidit_clinicalappraisalsService';
+import { Morbidit_capasService } from '../../generated/services/Morbidit_capasService';
+import { Morbidit_capaactionsesService } from '../../generated/services/Morbidit_capaactionsesService';
+import { Morbidit_physicianfeedbacksService } from '../../generated/services/Morbidit_physicianfeedbacksService';
+import { Morbidit_additionalremarksService } from '../../generated/services/Morbidit_additionalremarksService';
+import { loadCaseState } from './dataLoad';
+import type { CaseState, TabId } from './types';
+import { TABS, has } from './types';
+import { useToast } from '../../lib/useToast';
+import { fmtDate, fmtDateTime, minDeadlineDate, toLocalDateTimeInputValue } from '../../lib/format';
+import {
+  CAPA_STATUS,
+  CAPA_TYPE,
+  CAUSALITY_OP,
+  DOCTOR_CATEGORY,
+  ERRORTYPE,
+  INDICATOR,
+  INVITATION,
+  OVERALL,
+  SEVERITY_META,
+  TRIGGER_LABEL,
+} from '../../lib/optionSets';
+import UserPicker from '../../components/UserPicker';
+import MaiTab from './MaiTab';
+import { CapaActionModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
+import { exportCaseReport } from './pdfExport';
+
+interface Props {
+  caseId: string;
+  onBack: () => void;
+}
+
+function Select({ value, onChange, options, placeholder = 'Select…' }: { value: string; onChange: (v: string) => void; options: [number, string][]; placeholder?: string }) {
+  return (
+    <div className="select-wrap">
+      <select className="field-input" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{placeholder}</option>
+        {options.map(([v, l]) => (
+          <option value={v} key={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <span className="sel-arrow">▼</span>
+    </div>
+  );
+}
+
+function BoolToggle({ value, onChange }: { value: boolean | null | undefined; onChange: (v: boolean) => void }) {
+  return (
+    <div className="toggle-group">
+      <button type="button" className={'toggle-btn' + (value === true ? ' on-yes' : '')} onClick={() => onChange(true)}>
+        Yes
+      </button>
+      <button type="button" className={'toggle-btn' + (value === false ? ' on-no' : '')} onClick={() => onChange(false)}>
+        No
+      </button>
+    </div>
+  );
+}
+
+function SaveBar({ dirty, saving, feedback, error, onSave }: { dirty: boolean; saving: boolean; feedback: string; error: boolean; onSave: () => void }) {
+  return (
+    <div className="panel-save-bar">
+      <span className={'save-feedback' + (error ? ' error' : feedback ? ' saved' : '')}>{feedback}</span>
+      <button className="btn btn-primary" disabled={!dirty || saving} onClick={onSave}>
+        <i className={'fa ' + (saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk')} /> {saving ? 'Saving…' : 'Save Changes'}
+      </button>
+    </div>
+  );
+}
+
+export default function CaseDetails({ caseId, onBack }: Props) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<CaseState | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [exporting, setExporting] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const s = await loadCaseState(caseId);
+      setState(s);
+    } catch (e) {
+      toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId]);
+
+  const unlocked = state?.attendee?.morbidit_meetingacceptance === true;
+
+  function isComplete(tab: TabId): boolean {
+    if (!state) return false;
+    if (tab === 'meeting') {
+      const a = state.attendee;
+      if (!a) return false;
+      if (!has(a.morbidit_departmentinvolved)) return false;
+      if (a.morbidit_meetingacceptance !== true && a.morbidit_meetingacceptance !== false) return false;
+      if (a.morbidit_meetingacceptance === true && !has(a.morbidit_schedulemeeting)) return false;
+      return true;
+    }
+    if (tab === 'scenario') return !!(state.scenario && has(state.scenario.morbidit_admissiontimelinechronological));
+    if (tab === 'peer') {
+      const p = state.peer;
+      if (!p) return false;
+      const firstCat = p.morbidit_doctorcategory ?? 415920000;
+      if (String(firstCat) === '415920001') {
+        if (!has(p.morbidit_firstpeerreviewertext)) return false;
+      } else if (!p._morbidit_firstpeerreviewer_value) return false;
+      if (!has(p.morbidit_clinicalmanagementassesment)) return false;
+      if (!has(p.morbidit_standardofcareassessment)) return false;
+      if (!has(p.morbidit_identifiedclinicalpitfalls)) return false;
+      if (p.morbidit_wastheoutcomejudgedtobepreventable !== true && p.morbidit_wastheoutcomejudgedtobepreventable !== false) return false;
+      if (p.morbidit_isthereagapbetweenproceduresandpractice !== true && p.morbidit_isthereagapbetweenproceduresandpractice !== false) return false;
+      if (!has(p.morbidit_riskreductionstrategies)) return false;
+      if (p.morbidit_causalityopinion == null) return false;
+      if (p.morbidit_overallopinion == null) return false;
+      if (p.morbidit_requestsecondpeerreview === true) {
+        const secondCat = p.morbidit_seconddoctorcategory ?? 415920000;
+        if (String(secondCat) === '415920001') {
+          if (!has(p.morbidit_secondpeerreviewertext)) return false;
+        } else if (!p._morbidit_secondpeerreviewer_value) return false;
+        if (!has(p.morbidit_secondclinicalmanagementassessment)) return false;
+        if (!has(p.morbidit_secondstandardofcareassessment)) return false;
+        if (!has(p.morbidit_secondidentifiedclinicalpitfalls)) return false;
+        if (p.morbidit_secondwastheoutcomejudgedtobepreventable !== true && p.morbidit_secondwastheoutcomejudgedtobepreventable !== false) return false;
+        if (p.morbidit_secondthereagapbetweenprocedureandpractice !== true && p.morbidit_secondthereagapbetweenprocedureandpractice !== false) return false;
+        if (!has(p.morbidit_secondriskreductionstrategies)) return false;
+        if (p.morbidit_secondcausalityopinion == null) return false;
+        if (p.morbidit_secondoverallopinion == null) return false;
+      }
+      return true;
+    }
+    if (tab === 'appraisal') {
+      const ap = state.appraisal;
+      if (!ap) return false;
+      return has(ap.morbidit_literaturereviewofpublishedevidence) && ap.morbidit_indicatorstatus != null && has(ap.morbidit_justificationcontext);
+    }
+    if (tab === 'mai') {
+      const m = state.mai;
+      if (!m) return false;
+      const selectionsComplete = m.morbidit_severityofmorbiditys != null && m.morbidit_physiologicstatus != null && m.morbidit_priorcomplicationstatus != null && m.morbidit_comorbidityburden != null;
+      return selectionsComplete && m.morbidit_maitotalscoring != null;
+    }
+    if (tab === 'capa') {
+      return !!(state.capa && has(state.capa.morbidit_committeedecisionsagreedactions));
+    }
+    return false;
+  }
+
+  function selectTab(id: TabId) {
+    const tab = TABS.find((t) => t.id === id);
+    if (tab?.gated && !unlocked) {
+      toast('Tab locked', 'Confirm the meeting (acceptance = Yes + scheduled date) to unlock this tab.', 'info');
+      return;
+    }
+    setActiveTab(id);
+  }
+
+  async function handleExport() {
+    if (!state || exporting) return;
+    setExporting(true);
+    try {
+      exportCaseReport(state);
+      toast('Report exported', '', 'success');
+    } catch (e) {
+      toast('Export failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="wrap">
+        <div className="loading-full">
+          <div className="spinner" />
+          <div>Loading case…</div>
+        </div>
+      </div>
+    );
+  }
+  if (!state) {
+    return (
+      <div className="wrap">
+        <div className="empty">
+          <div className="empty-title">Case not found</div>
+          <button className="btn btn-outline" onClick={onBack}>
+            Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const c = state.caseRec;
+  const p = state.patient;
+  const meta = [p?.sickleav_patientname, p?.ipd_patientcode ? `MRN ${p.ipd_patientcode}` : '', p?.ipd_mainspecialty, p?.ipd_accommodationstartdate ? `Admitted ${fmtDate(p.ipd_accommodationstartdate)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+  const trig = (c?.morbidit_morbiditytrigger || []).map((v) => TRIGGER_LABEL[parseInt(String(v), 10)]).filter(Boolean).join(' · ');
+
+  return (
+    <div className="wrap">
+      <div className="case-head">
+        <button className="ch-back" onClick={onBack}>
+          <svg className="icon" viewBox="0 0 24 24">
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>{' '}
+          Case Registry
+        </button>
+        <div className="ch-row">
+          <span className="ch-id">{c?.morbidit_name || '—'}</span>
+          <button className="btn btn-outline btn-sm ch-export-btn" onClick={handleExport} disabled={exporting}>
+            <i className={'fa ' + (exporting ? 'fa-spinner fa-spin' : 'fa-file-pdf')} /> Export Report
+          </button>
+        </div>
+        <div className="ch-meta">{meta || '—'}</div>
+        <div className="ch-trigger">{trig}</div>
+      </div>
+
+      <div className="tabs">
+        {TABS.map((t) => {
+          const locked = t.gated && !unlocked;
+          const complete = !locked && t.id !== 'overview' && isComplete(t.id);
+          return (
+            <button key={t.id} className={'tab' + (t.id === activeTab ? ' active' : '') + (locked ? ' locked' : '')} onClick={() => selectTab(t.id)}>
+              {locked ? (
+                <svg className="icon" viewBox="0 0 24 24">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              ) : null}
+              {t.label}
+              {complete ? (
+                <span className="tab-check" title="Section complete and saved">
+                  <svg viewBox="0 0 24 24">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'overview' && <OverviewPanel state={state} />}
+      {activeTab === 'meeting' && (
+        <MeetingPanel
+          caseId={caseId}
+          attendee={state.attendee}
+          onSaved={(a) => setState((s) => (s ? { ...s, attendee: a } : s))}
+        />
+      )}
+      {activeTab === 'scenario' && (
+        <ScenarioPanel caseId={caseId} scenario={state.scenario} onSaved={(sc) => setState((s) => (s ? { ...s, scenario: sc } : s))} />
+      )}
+      {activeTab === 'peer' && (
+        <PeerPanel
+          caseId={caseId}
+          peer={state.peer}
+          peerReviewerName={state.peerReviewerName}
+          secondPeerReviewerName={state.secondPeerReviewerName}
+          onSaved={(peer, name1, name2) => setState((s) => (s ? { ...s, peer, peerReviewerName: name1, secondPeerReviewerName: name2 } : s))}
+        />
+      )}
+      {activeTab === 'appraisal' && <AppraisalPanel state={state} setState={setState} />}
+      {activeTab === 'mai' && (
+        <MaiTab caseId={caseId} mai={state.mai} pitfalls={state.pitfalls} onSaved={(mai, pitfalls) => setState((s) => (s ? { ...s, mai, pitfalls } : s))} />
+      )}
+      {activeTab === 'capa' && <CapaPanel state={state} setState={setState} />}
+    </div>
+  );
+}
+
+// ============================ OVERVIEW ============================
+function OverviewPanel({ state }: { state: CaseState }) {
+  const p = state.patient;
+  const sev = state.mai?.morbidit_severityofmorbiditys != null ? SEVERITY_META.find((m) => m[0] === state.mai!.morbidit_severityofmorbiditys)?.[2] : null;
+  const soi = state.mai?.morbidit_totalsoiscore;
+  const meetingTxt = state.attendee?.morbidit_schedulemeeting ? fmtDateTime(state.attendee.morbidit_schedulemeeting) : 'Pending';
+  const peerName = state.peerReviewerName || (state.peer ? 'Assigned' : 'Not yet assigned');
+  function card(icon: string, label: string, val: string | number, dim?: boolean) {
+    return (
+      <div className="ov-card">
+        <div className="ov-lbl">
+          <i className={'fa ' + icon + ' ov-fa-icon'} />
+          {label}
+        </div>
+        <div className={'ov-val' + (dim ? ' dim' : '')}>{val}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="panel active">
+      <div className="ov-grid">
+        {card('fa-user-md', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
+        {card('fa-eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
+        {card('fa-calendar-check', 'Meeting Scheduled', meetingTxt, !state.attendee?.morbidit_schedulemeeting)}
+        {card('fa-exclamation-triangle', 'Severity', sev || 'Pending classification', !sev)}
+        {card('fa-chart-line', 'SOI Score', soi != null ? soi : 'Pending', soi == null)}
+        {card('fa-clock', 'Case Submitted', state.caseRec?.createdon ? fmtDateTime(state.caseRec.createdon) : '—', false)}
+      </div>
+    </div>
+  );
+}
+
+// ============================ MEETING ============================
+function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee: Morbidit_morbidityattendees | null; onSaved: (a: Morbidit_morbidityattendees) => void }) {
+  const { toast } = useToast();
+  const [dept, setDept] = useState(attendee?.morbidit_departmentinvolved || '');
+  const [accepted, setAccepted] = useState<boolean | null | undefined>(attendee?.morbidit_meetingacceptance);
+  const [note, setNote] = useState(attendee?.morbidit_schedullingnote || '');
+  const [schedule, setSchedule] = useState(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
+  const [inv, setInv] = useState({
+    md: attendee?.morbidit_medicaldirectorinvitation != null ? String(attendee.morbidit_medicaldirectorinvitation) : '',
+    cc: attendee?.morbidit_clinicalcoordinatorinvitation != null ? String(attendee.morbidit_clinicalcoordinatorinvitation) : '',
+    cg: attendee?.morbidit_clinicalgovernanceinvitation != null ? String(attendee.morbidit_clinicalgovernanceinvitation) : '',
+    qt: attendee?.morbidit_qualityteeminvitation != null ? String(attendee.morbidit_qualityteeminvitation) : '',
+    tp: attendee?.morbidit_treatingphysicianinvitation != null ? String(attendee.morbidit_treatingphysicianinvitation) : '',
+  });
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    setDept(attendee?.morbidit_departmentinvolved || '');
+    setAccepted(attendee?.morbidit_meetingacceptance);
+    setNote(attendee?.morbidit_schedullingnote || '');
+    setSchedule(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
+    setInv({
+      md: attendee?.morbidit_medicaldirectorinvitation != null ? String(attendee.morbidit_medicaldirectorinvitation) : '',
+      cc: attendee?.morbidit_clinicalcoordinatorinvitation != null ? String(attendee.morbidit_clinicalcoordinatorinvitation) : '',
+      cg: attendee?.morbidit_clinicalgovernanceinvitation != null ? String(attendee.morbidit_clinicalgovernanceinvitation) : '',
+      qt: attendee?.morbidit_qualityteeminvitation != null ? String(attendee.morbidit_qualityteeminvitation) : '',
+      tp: attendee?.morbidit_treatingphysicianinvitation != null ? String(attendee.morbidit_treatingphysicianinvitation) : '',
+    });
+    setDirty(false);
+  }, [attendee]);
+
+  function markDirty() {
+    setDirty(true);
+    setFeedback('');
+    setError(false);
+  }
+
+  async function save() {
+    const missing: string[] = [];
+    if (!dept.trim()) missing.push('Department Involved');
+    if (accepted === true && !schedule) missing.push('Schedule Meeting (Date & Time)');
+    if (missing.length) {
+      toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+      setFeedback(`Required: ${missing.join('; ')}`);
+      setError(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      const data: Record<string, unknown> = {
+        morbidit_departmentinvolved: dept.trim(),
+        morbidit_meetingacceptance: accepted ?? null,
+        morbidit_schedullingnote: note.trim() || null,
+        morbidit_schedulemeeting: accepted === true && schedule ? new Date(schedule).toISOString() : null,
+        morbidit_medicaldirectorinvitation: inv.md !== '' ? parseInt(inv.md, 10) : null,
+        morbidit_clinicalcoordinatorinvitation: inv.cc !== '' ? parseInt(inv.cc, 10) : null,
+        morbidit_clinicalgovernanceinvitation: inv.cg !== '' ? parseInt(inv.cg, 10) : null,
+        morbidit_qualityteeminvitation: inv.qt !== '' ? parseInt(inv.qt, 10) : null,
+        morbidit_treatingphysicianinvitation: inv.tp !== '' ? parseInt(inv.tp, 10) : null,
+      };
+      let id = attendee?.morbidit_morbidityattendeeid;
+      if (!id) {
+        const res = await Morbidit_morbidityattendeesService.create({
+          'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`,
+          statecode: 0,
+          ...data,
+        } as never);
+        id = res.data?.morbidit_morbidityattendeeid;
+      } else {
+        await Morbidit_morbidityattendeesService.update(id, data as never);
+      }
+      const merged = { ...(attendee || {}), ...data, morbidit_morbidityattendeeid: id } as Morbidit_morbidityattendees;
+      onSaved(merged);
+      setDirty(false);
+      setFeedback('Saved');
+      setError(false);
+      toast('Saved', 'Changes saved successfully.', 'success');
+    } catch (e) {
+      setError(true);
+      setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">
+            <svg className="icon" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            Meeting Scheduling
+          </div>
+        </div>
+        <div className="form-grid">
+          <div className="field">
+            <label className="field-lbl">
+              Department Involved <span className="nr-required">*</span>
+            </label>
+            <input
+              className="field-input"
+              maxLength={2000}
+              value={dept}
+              onChange={(e) => {
+                setDept(e.target.value);
+                markDirty();
+              }}
+            />
+          </div>
+          <div className="field">
+            <label className="field-lbl">Meeting Acceptance</label>
+            <BoolToggle
+              value={accepted}
+              onChange={(v) => {
+                setAccepted(v);
+                markDirty();
+              }}
+            />
+          </div>
+          <div className="field full">
+            <label className="field-lbl">Scheduling Note</label>
+            <textarea
+              className="field-input"
+              rows={2}
+              maxLength={2000}
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+                markDirty();
+              }}
+            />
+          </div>
+        </div>
+        {accepted === false && (
+          <div className="lock-banner">
+            <svg className="icon" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            Meeting was not accepted — the workflow stops here. Later tabs remain locked.
+          </div>
+        )}
+        {accepted === true && (
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
+            <div className="field" style={{ maxWidth: 340 }}>
+              <label className="field-lbl">
+                Schedule Meeting (Date &amp; Time) <span className="nr-required">*</span>
+              </label>
+              <input
+                className="field-input"
+                type="datetime-local"
+                min={minDeadlineDate() + 'T00:00'}
+                value={schedule}
+                onChange={(e) => {
+                  setSchedule(e.target.value);
+                  markDirty();
+                }}
+              />
+            </div>
+            <div className="section-sub" style={{ marginTop: 6 }}>
+              Invitation status
+            </div>
+            <div className="form-grid">
+              {(
+                [
+                  ['md', 'Medical Director Invitation'],
+                  ['cc', 'Clinical Coordinator Invitation'],
+                  ['cg', 'Clinical Governance Invitation'],
+                  ['qt', 'Quality Team Invitation'],
+                  ['tp', 'Treating Physician Invitation'],
+                ] as [keyof typeof inv, string][]
+              ).map(([key, label]) => (
+                <div className="field" key={key}>
+                  <label className="field-lbl">{label}</label>
+                  <Select
+                    value={inv[key]}
+                    onChange={(v) => {
+                      setInv((cur) => ({ ...cur, [key]: v }));
+                      markDirty();
+                    }}
+                    options={INVITATION}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+      </div>
+    </div>
+  );
+}
+
+// ============================ SCENARIO ============================
+function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario: Morbidit_casescenarios | null; onSaved: (s: Morbidit_casescenarios) => void }) {
+  const { toast } = useToast();
+  const [timeline, setTimeline] = useState(scenario?.morbidit_admissiontimelinechronological || '');
+  const [decisions, setDecisions] = useState(scenario?.morbidit_clinicaldecisionpoints || '');
+  const [narrative, setNarrative] = useState(scenario?.morbidit_summarynarrative || '');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    setTimeline(scenario?.morbidit_admissiontimelinechronological || '');
+    setDecisions(scenario?.morbidit_clinicaldecisionpoints || '');
+    setNarrative(scenario?.morbidit_summarynarrative || '');
+    setDirty(false);
+  }, [scenario]);
+
+  async function save() {
+    if (!timeline.trim()) {
+      toast('Required fields missing', 'Please complete: Admission Timeline (Chronological).', 'alert');
+      setFeedback('Required: Admission Timeline (Chronological)');
+      setError(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      const data = {
+        morbidit_admissiontimelinechronological: timeline.trim(),
+        morbidit_clinicaldecisionpoints: decisions.trim() || null,
+        morbidit_summarynarrative: narrative.trim() || null,
+      };
+      let id = scenario?.morbidit_casescenarioid;
+      if (!id) {
+        const res = await Morbidit_casescenariosService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`, statecode: 0, ...data } as never);
+        id = res.data?.morbidit_casescenarioid;
+      } else {
+        await Morbidit_casescenariosService.update(id, data as never);
+      }
+      onSaved({ ...(scenario || {}), ...data, morbidit_casescenarioid: id } as Morbidit_casescenarios);
+      setDirty(false);
+      setFeedback('Saved');
+      setError(false);
+      toast('Saved', 'Changes saved successfully.', 'success');
+    } catch (e) {
+      setError(true);
+      setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">
+            <svg className="icon" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            Case Scenario
+          </div>
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Admission Timeline (Chronological) <span className="nr-required">*</span>
+          </label>
+          <textarea
+            className="field-input"
+            rows={4}
+            maxLength={2000}
+            value={timeline}
+            onChange={(e) => {
+              setTimeline(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <div className="field full">
+          <label className="field-lbl">Clinical Decision Points</label>
+          <textarea
+            className="field-input"
+            rows={4}
+            maxLength={2000}
+            value={decisions}
+            onChange={(e) => {
+              setDecisions(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <div className="field full">
+          <label className="field-lbl">Summary Narrative</label>
+          <textarea
+            className="field-input"
+            rows={4}
+            maxLength={2000}
+            value={narrative}
+            onChange={(e) => {
+              setNarrative(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+      </div>
+    </div>
+  );
+}
+
+// ============================ PEER REVIEW ============================
+function PeerPanel({
+  caseId,
+  peer,
+  peerReviewerName,
+  secondPeerReviewerName,
+  onSaved,
+}: {
+  caseId: string;
+  peer: Morbidit_peerreviews | null;
+  peerReviewerName: string;
+  secondPeerReviewerName: string;
+  onSaved: (p: Morbidit_peerreviews, name1: string, name2: string) => void;
+}) {
+  const { toast } = useToast();
+  const [firstCat, setFirstCat] = useState(String(peer?.morbidit_doctorcategory ?? 415920000));
+  const [firstText, setFirstText] = useState(peer?.morbidit_firstpeerreviewertext || '');
+  const [firstId, setFirstId] = useState(peer?._morbidit_firstpeerreviewer_value || '');
+  const [firstName, setFirstName] = useState(peerReviewerName || '');
+  const [cm, setCm] = useState(peer?.morbidit_clinicalmanagementassesment || '');
+  const [soc, setSoc] = useState(peer?.morbidit_standardofcareassessment || '');
+  const [pit, setPit] = useState(peer?.morbidit_identifiedclinicalpitfalls || '');
+  const [preventable, setPreventable] = useState<boolean | null | undefined>(peer?.morbidit_wastheoutcomejudgedtobepreventable);
+  const [gap, setGap] = useState<boolean | null | undefined>(peer?.morbidit_isthereagapbetweenproceduresandpractice);
+  const [rrs, setRrs] = useState(peer?.morbidit_riskreductionstrategies || '');
+  const [co, setCo] = useState(peer?.morbidit_causalityopinion != null ? String(peer.morbidit_causalityopinion) : '');
+  const [oo, setOo] = useState(peer?.morbidit_overallopinion != null ? String(peer.morbidit_overallopinion) : '');
+
+  const [second, setSecond] = useState<boolean | null | undefined>(peer?.morbidit_requestsecondpeerreview);
+  const [secondCat, setSecondCat] = useState(String(peer?.morbidit_seconddoctorcategory ?? 415920000));
+  const [secondText, setSecondText] = useState(peer?.morbidit_secondpeerreviewertext || '');
+  const [secondId, setSecondId] = useState(peer?._morbidit_secondpeerreviewer_value || '');
+  const [secondName, setSecondName] = useState(secondPeerReviewerName || '');
+  const [cm2, setCm2] = useState(peer?.morbidit_secondclinicalmanagementassessment || '');
+  const [soc2, setSoc2] = useState(peer?.morbidit_secondstandardofcareassessment || '');
+  const [pit2, setPit2] = useState(peer?.morbidit_secondidentifiedclinicalpitfalls || '');
+  const [preventable2, setPreventable2] = useState<boolean | null | undefined>(peer?.morbidit_secondwastheoutcomejudgedtobepreventable);
+  const [gap2, setGap2] = useState<boolean | null | undefined>(peer?.morbidit_secondthereagapbetweenprocedureandpractice);
+  const [rrs2, setRrs2] = useState(peer?.morbidit_secondriskreductionstrategies || '');
+  const [co2, setCo2] = useState(peer?.morbidit_secondcausalityopinion != null ? String(peer.morbidit_secondcausalityopinion) : '');
+  const [oo2, setOo2] = useState(peer?.morbidit_secondoverallopinion != null ? String(peer.morbidit_secondoverallopinion) : '');
+
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState(false);
+
+  function d<T>(setter: (v: T) => void) {
+    return (v: T) => {
+      setter(v);
+      setDirty(true);
+      setFeedback('');
+      setError(false);
+    };
+  }
+
+  async function save() {
+    const missing: string[] = [];
+    if (firstCat === '415920001') {
+      if (!firstText.trim()) missing.push('First Peer Reviewer');
+    } else if (!firstId) missing.push('Select Peer Reviewer');
+    if (!cm.trim()) missing.push('Clinical Management Assessment');
+    if (!soc.trim()) missing.push('Standard of Care Assessment');
+    if (!pit.trim()) missing.push('Identified Clinical Pitfalls');
+    if (preventable == null) missing.push('Was the outcome judged to be preventable?');
+    if (gap == null) missing.push('Is there a gap between procedures and practice?');
+    if (!rrs.trim()) missing.push('Risk Reduction Strategies');
+    if (co === '') missing.push('Causality Opinion');
+    if (oo === '') missing.push('Overall Opinion');
+    if (second === true) {
+      if (secondCat === '415920001') {
+        if (!secondText.trim()) missing.push('Second Peer Reviewer');
+      } else if (!secondId) missing.push('Second Peer Reviewer');
+      if (!cm2.trim()) missing.push('Second Clinical Management Assessment');
+      if (!soc2.trim()) missing.push('Second Standard of Care Assessment');
+      if (!pit2.trim()) missing.push('Second Identified Clinical Pitfalls');
+      if (preventable2 == null) missing.push('Second: Was the outcome judged to be preventable?');
+      if (gap2 == null) missing.push('Second: Is there a gap between procedures and practice?');
+      if (!rrs2.trim()) missing.push('Second Risk Reduction Strategies');
+      if (co2 === '') missing.push('Second Causality Opinion');
+      if (oo2 === '') missing.push('Second Overall Opinion');
+    }
+    if (missing.length) {
+      toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+      setFeedback(`Required: ${missing.join('; ')}`);
+      setError(true);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const data: Record<string, unknown> = {
+        morbidit_doctorcategory: parseInt(firstCat, 10),
+        morbidit_firstpeerreviewertext: firstCat === '415920001' ? firstText.trim() : null,
+        morbidit_clinicalmanagementassesment: cm.trim(),
+        morbidit_standardofcareassessment: soc.trim(),
+        morbidit_identifiedclinicalpitfalls: pit.trim(),
+        morbidit_wastheoutcomejudgedtobepreventable: preventable,
+        morbidit_isthereagapbetweenproceduresandpractice: gap,
+        morbidit_riskreductionstrategies: rrs.trim(),
+        morbidit_causalityopinion: co !== '' ? parseInt(co, 10) : null,
+        morbidit_overallopinion: oo !== '' ? parseInt(oo, 10) : null,
+        morbidit_requestsecondpeerreview: second ?? null,
+      };
+      data['morbidit_FirstPeerReviewer@odata.bind'] = firstCat === '415920000' && firstId ? `/systemusers(${firstId})` : null;
+      if (second === true) {
+        Object.assign(data, {
+          morbidit_seconddoctorcategory: parseInt(secondCat, 10),
+          morbidit_secondpeerreviewertext: secondCat === '415920001' ? secondText.trim() : null,
+          morbidit_secondclinicalmanagementassessment: cm2.trim(),
+          morbidit_secondstandardofcareassessment: soc2.trim(),
+          morbidit_secondidentifiedclinicalpitfalls: pit2.trim(),
+          morbidit_secondwastheoutcomejudgedtobepreventable: preventable2,
+          morbidit_secondthereagapbetweenprocedureandpractice: gap2,
+          morbidit_secondriskreductionstrategies: rrs2.trim(),
+          morbidit_secondcausalityopinion: co2 !== '' ? parseInt(co2, 10) : null,
+          morbidit_secondoverallopinion: oo2 !== '' ? parseInt(oo2, 10) : null,
+        });
+        data['morbidit_SecondPeerReviewer@odata.bind'] = secondCat === '415920000' && secondId ? `/systemusers(${secondId})` : null;
+      }
+
+      let id = peer?.morbidit_peerreviewid;
+      if (!id) {
+        const res = await Morbidit_peerreviewsService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`, statecode: 0, ...data } as never);
+        id = res.data?.morbidit_peerreviewid;
+      } else {
+        await Morbidit_peerreviewsService.update(id, data as never);
+      }
+      const merged = {
+        ...(peer || {}),
+        ...data,
+        morbidit_peerreviewid: id,
+        _morbidit_firstpeerreviewer_value: firstCat === '415920000' ? firstId : undefined,
+        _morbidit_secondpeerreviewer_value: second === true && secondCat === '415920000' ? secondId : undefined,
+      } as Morbidit_peerreviews;
+      onSaved(merged, firstCat === '415920000' ? firstName : firstText, second === true && secondCat === '415920000' ? secondName : secondText);
+      setDirty(false);
+      setFeedback('Saved');
+      setError(false);
+      toast('Saved', 'Changes saved successfully.', 'success');
+    } catch (e) {
+      setError(true);
+      setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">First Peer Review</div>
+        </div>
+        <div className="form-grid">
+          <div className="field">
+            <label className="field-lbl">
+              Doctor Category <span className="nr-required">*</span>
+            </label>
+            <Select value={firstCat} onChange={(v) => { d(setFirstCat)(v); }} options={DOCTOR_CATEGORY} />
+          </div>
+          <div />
+        </div>
+        {firstCat === '415920000' ? (
+          <div className="form-grid">
+            <UserPicker label="Select Peer Reviewer" required value={firstId} valueName={firstName} onChange={(id, name) => { d(setFirstId)(id); setFirstName(name); }} />
+            <div />
+          </div>
+        ) : (
+          <div className="field full">
+            <label className="field-lbl">
+              First Peer Reviewer <span className="nr-required">*</span>
+            </label>
+            <input className="field-input" maxLength={100} value={firstText} onChange={(e) => d(setFirstText)(e.target.value)} />
+          </div>
+        )}
+        <div className="field full">
+          <label className="field-lbl">
+            Clinical Management Assessment <span className="nr-required">*</span>
+          </label>
+          <textarea className="field-input" rows={3} maxLength={2000} value={cm} onChange={(e) => d(setCm)(e.target.value)} />
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Standard of Care Assessment <span className="nr-required">*</span>
+          </label>
+          <textarea className="field-input" rows={3} maxLength={2000} value={soc} onChange={(e) => d(setSoc)(e.target.value)} />
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Identified Clinical Pitfalls <span className="nr-required">*</span>
+          </label>
+          <textarea className="field-input" rows={3} maxLength={2000} value={pit} onChange={(e) => d(setPit)(e.target.value)} />
+        </div>
+        <div className="section-sub" style={{ marginTop: 6 }}>
+          Clinical Judgement Checklist <span className="nr-required">*</span>
+        </div>
+        <div className="checklist">
+          <div className="check-card">
+            <div className="check-q">Was the outcome judged to be preventable?</div>
+            <BoolToggle value={preventable} onChange={d(setPreventable)} />
+          </div>
+          <div className="check-card">
+            <div className="check-q">Is there a gap between procedures and practice?</div>
+            <BoolToggle value={gap} onChange={d(setGap)} />
+          </div>
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Risk Reduction Strategies <span className="nr-required">*</span>
+          </label>
+          <textarea className="field-input" rows={3} maxLength={2000} value={rrs} onChange={(e) => d(setRrs)(e.target.value)} />
+        </div>
+        <div className="form-grid">
+          <div className="field">
+            <label className="field-lbl">
+              Causality Opinion <span className="nr-required">*</span>
+            </label>
+            <Select value={co} onChange={d(setCo)} options={CAUSALITY_OP} />
+          </div>
+          <div className="field">
+            <label className="field-lbl">
+              Overall Opinion <span className="nr-required">*</span>
+            </label>
+            <Select value={oo} onChange={d(setOo)} options={OVERALL} />
+          </div>
+        </div>
+      </div>
+
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">Request Second Peer Review</div>
+        </div>
+        <BoolToggle value={second} onChange={d(setSecond)} />
+        {second === true && (
+          <div style={{ marginTop: 14, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+            <div className="form-grid">
+              <div className="field">
+                <label className="field-lbl">
+                  Doctor Category <span className="nr-required">*</span>
+                </label>
+                <Select value={secondCat} onChange={d(setSecondCat)} options={DOCTOR_CATEGORY} />
+              </div>
+              <div />
+            </div>
+            {secondCat === '415920000' ? (
+              <div className="form-grid">
+                <UserPicker label="Second Peer Reviewer" required value={secondId} valueName={secondName} onChange={(id, name) => { d(setSecondId)(id); setSecondName(name); }} />
+                <div />
+              </div>
+            ) : (
+              <div className="field full">
+                <label className="field-lbl">
+                  Second Peer Reviewer <span className="nr-required">*</span>
+                </label>
+                <input className="field-input" maxLength={100} value={secondText} onChange={(e) => d(setSecondText)(e.target.value)} />
+              </div>
+            )}
+            <div className="field full">
+              <label className="field-lbl">
+                Clinical Management Assessment <span className="nr-required">*</span>
+              </label>
+              <textarea className="field-input" rows={3} maxLength={2000} value={cm2} onChange={(e) => d(setCm2)(e.target.value)} />
+            </div>
+            <div className="field full">
+              <label className="field-lbl">
+                Standard of Care Assessment <span className="nr-required">*</span>
+              </label>
+              <textarea className="field-input" rows={3} maxLength={2000} value={soc2} onChange={(e) => d(setSoc2)(e.target.value)} />
+            </div>
+            <div className="field full">
+              <label className="field-lbl">
+                Identified Clinical Pitfalls <span className="nr-required">*</span>
+              </label>
+              <textarea className="field-input" rows={3} maxLength={2000} value={pit2} onChange={(e) => d(setPit2)(e.target.value)} />
+            </div>
+            <div className="section-sub" style={{ marginTop: 6 }}>
+              Clinical Judgement Checklist <span className="nr-required">*</span>
+            </div>
+            <div className="checklist">
+              <div className="check-card">
+                <div className="check-q">Was the outcome judged to be preventable?</div>
+                <BoolToggle value={preventable2} onChange={d(setPreventable2)} />
+              </div>
+              <div className="check-card">
+                <div className="check-q">Is there a gap between procedures and practice?</div>
+                <BoolToggle value={gap2} onChange={d(setGap2)} />
+              </div>
+            </div>
+            <div className="field full">
+              <label className="field-lbl">
+                Risk Reduction Strategies <span className="nr-required">*</span>
+              </label>
+              <textarea className="field-input" rows={3} maxLength={2000} value={rrs2} onChange={(e) => d(setRrs2)(e.target.value)} />
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label className="field-lbl">
+                  Causality Opinion <span className="nr-required">*</span>
+                </label>
+                <Select value={co2} onChange={d(setCo2)} options={CAUSALITY_OP} />
+              </div>
+              <div className="field">
+                <label className="field-lbl">
+                  Overall Opinion <span className="nr-required">*</span>
+                </label>
+                <Select value={oo2} onChange={d(setOo2)} options={OVERALL} />
+              </div>
+            </div>
+          </div>
+        )}
+        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+      </div>
+    </div>
+  );
+}
+
+// ============================ CLINICAL APPRAISAL ============================
+function AppraisalPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
+  const { toast } = useToast();
+  const ap = state.appraisal;
+  const [lit, setLit] = useState(ap?.morbidit_literaturereviewofpublishedevidence || '');
+  const [indicator, setIndicator] = useState(ap?.morbidit_indicatorstatus != null ? String(ap.morbidit_indicatorstatus) : '');
+  const [justification, setJustification] = useState(ap?.morbidit_justificationcontext || '');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState(false);
+
+  const [pfbModalOpen, setPfbModalOpen] = useState(false);
+  const [pfbEditing, setPfbEditing] = useState<PhysicianFeedbackPayload | null>(null);
+  const [arModalOpen, setArModalOpen] = useState(false);
+  const [arEditing, setArEditing] = useState<AdditionalRemarkPayload | null>(null);
+
+  useEffect(() => {
+    setLit(ap?.morbidit_literaturereviewofpublishedevidence || '');
+    setIndicator(ap?.morbidit_indicatorstatus != null ? String(ap.morbidit_indicatorstatus) : '');
+    setJustification(ap?.morbidit_justificationcontext || '');
+    setDirty(false);
+  }, [ap]);
+
+  async function ensureAppraisalId(): Promise<string> {
+    if (ap?.morbidit_clinicalappraisalid) return ap.morbidit_clinicalappraisalid;
+    const res = await Morbidit_clinicalappraisalsService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${state.caseId})`, statecode: 0 } as never);
+    const id = res.data?.morbidit_clinicalappraisalid || '';
+    setState((s) => (s ? { ...s, appraisal: { ...(s.appraisal || {}), morbidit_clinicalappraisalid: id } as Morbidit_clinicalappraisals } : s));
+    return id;
+  }
+
+  async function save() {
+    const missing: string[] = [];
+    if (!lit.trim()) missing.push('Literature Review of Published Evidence');
+    if (indicator === '') missing.push('Indicator Status');
+    if (!justification.trim()) missing.push('Justification / Context');
+    if (missing.length) {
+      toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+      setFeedback(`Required: ${missing.join('; ')}`);
+      setError(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      const data = {
+        morbidit_literaturereviewofpublishedevidence: lit.trim(),
+        morbidit_indicatorstatus: parseInt(indicator, 10),
+        morbidit_justificationcontext: justification.trim(),
+      };
+      const id = await ensureAppraisalId();
+      await Morbidit_clinicalappraisalsService.update(id, data as never);
+      setState((s) => (s ? { ...s, appraisal: { ...(s.appraisal || {}), ...data, morbidit_clinicalappraisalid: id } as Morbidit_clinicalappraisals } : s));
+      setDirty(false);
+      setFeedback('Saved');
+      setError(false);
+      toast('Saved', 'Changes saved successfully.', 'success');
+    } catch (e) {
+      setError(true);
+      setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function savePhysicianFeedback(payload: PhysicianFeedbackPayload) {
+    try {
+      const data = { morbidit_physicianname: payload.physicianName, morbidit_specialty: payload.specialty, morbidit_treatingphysicianfeedback: payload.feedback };
+      if (payload.id) {
+        await Morbidit_physicianfeedbacksService.update(payload.id, data as never);
+        setState((s) => (s ? { ...s, physicianFeedback: s.physicianFeedback.map((r) => (r.morbidit_physicianfeedbackid === payload.id ? { ...r, ...data } : r)) } : s));
+      } else {
+        const id = await ensureAppraisalId();
+        const res = await Morbidit_physicianfeedbacksService.create({ 'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${id})`, statecode: 0, ...data } as never);
+        setState((s) => (s ? { ...s, physicianFeedback: [...s.physicianFeedback, { ...data, morbidit_physicianfeedbackid: res.data?.morbidit_physicianfeedbackid || '' } as typeof s.physicianFeedback[number]] } : s));
+      }
+      setPfbModalOpen(false);
+      toast('Physician feedback saved', '', 'success');
+    } catch (e) {
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+  async function deletePhysicianFeedback(id: string) {
+    if (!confirm('Delete this physician feedback entry?')) return;
+    try {
+      await Morbidit_physicianfeedbacksService.delete(id);
+      setState((s) => (s ? { ...s, physicianFeedback: s.physicianFeedback.filter((r) => r.morbidit_physicianfeedbackid !== id) } : s));
+      toast('Deleted', '', 'success');
+    } catch (e) {
+      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+
+  async function saveAdditionalRemark(payload: AdditionalRemarkPayload) {
+    try {
+      const data = { morbidit_userfeedback: payload.feedback };
+      if (payload.id) {
+        await Morbidit_additionalremarksService.update(payload.id, data as never);
+        setState((s) => (s ? { ...s, additionalRemarks: s.additionalRemarks.map((r) => (r.morbidit_additionalremarkid === payload.id ? { ...r, ...data } : r)) } : s));
+      } else {
+        const id = await ensureAppraisalId();
+        const res = await Morbidit_additionalremarksService.create({
+          'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${id})`,
+          'morbidit_UserName@odata.bind': `/systemusers(${payload.userId})`,
+          statecode: 0,
+          ...data,
+        } as never);
+        setState((s) =>
+          s
+            ? {
+                ...s,
+                additionalRemarks: [
+                  ...s.additionalRemarks,
+                  { ...data, morbidit_additionalremarkid: res.data?.morbidit_additionalremarkid || '', userName: payload.userName, _morbidit_username_value: payload.userId } as typeof s.additionalRemarks[number],
+                ],
+              }
+            : s
+        );
+      }
+      setArModalOpen(false);
+      toast('Additional remark saved', '', 'success');
+    } catch (e) {
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+  async function deleteAdditionalRemark(id: string) {
+    if (!confirm('Delete this remark?')) return;
+    try {
+      await Morbidit_additionalremarksService.delete(id);
+      setState((s) => (s ? { ...s, additionalRemarks: s.additionalRemarks.filter((r) => r.morbidit_additionalremarkid !== id) } : s));
+      toast('Deleted', '', 'success');
+    } catch (e) {
+      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">Clinical Appraisal</div>
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Literature Review of Published Evidence <span className="nr-required">*</span>
+          </label>
+          <textarea
+            className="field-input"
+            rows={4}
+            maxLength={2000}
+            value={lit}
+            onChange={(e) => {
+              setLit(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <div className="section-sub" style={{ marginTop: 6 }}>
+          Statistical Performance Against Benchmark (if available)
+        </div>
+        <div className="form-grid">
+          <div className="field">
+            <label className="field-lbl">
+              Indicator Status <span className="nr-required">*</span>
+            </label>
+            <Select
+              value={indicator}
+              onChange={(v) => {
+                setIndicator(v);
+                setDirty(true);
+              }}
+              options={INDICATOR}
+            />
+          </div>
+          <div />
+        </div>
+        <div className="field full">
+          <label className="field-lbl">
+            Justification / Context <span className="nr-required">*</span>
+          </label>
+          <textarea
+            className="field-input"
+            rows={3}
+            maxLength={2000}
+            value={justification}
+            onChange={(e) => {
+              setJustification(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+      </div>
+
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">Physician Feedback</div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setPfbEditing(null);
+              setPfbModalOpen(true);
+            }}
+          >
+            <svg className="icon" viewBox="0 0 24 24">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add Physician Feedback
+          </button>
+        </div>
+        <table className="sub-table">
+          <thead>
+            <tr>
+              <th>Physician Name</th>
+              <th>Specialty</th>
+              <th>Feedback</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.physicianFeedback.length === 0 ? (
+              <tr>
+                <td colSpan={4}>
+                  <div className="empty">
+                    <div className="empty-title">No physician feedback</div>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              state.physicianFeedback.map((r) => (
+                <tr key={r.morbidit_physicianfeedbackid}>
+                  <td>{r.morbidit_physicianname || '—'}</td>
+                  <td>{r.morbidit_specialty || '—'}</td>
+                  <td>{r.morbidit_treatingphysicianfeedback || '—'}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button
+                      className="icon-btn"
+                      onClick={() => {
+                        setPfbEditing({ id: r.morbidit_physicianfeedbackid, physicianName: r.morbidit_physicianname || '', specialty: r.morbidit_specialty || '', feedback: r.morbidit_treatingphysicianfeedback || '' });
+                        setPfbModalOpen(true);
+                      }}
+                    >
+                      <i className="fa fa-pen" />
+                    </button>{' '}
+                    <button className="icon-btn del" onClick={() => deletePhysicianFeedback(r.morbidit_physicianfeedbackid)}>
+                      <i className="fa fa-trash" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">Additional Remark</div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setArEditing(null);
+              setArModalOpen(true);
+            }}
+          >
+            <svg className="icon" viewBox="0 0 24 24">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add Additional Remark
+          </button>
+        </div>
+        <table className="sub-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Feedback</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.additionalRemarks.length === 0 ? (
+              <tr>
+                <td colSpan={3}>
+                  <div className="empty">
+                    <div className="empty-title">No additional remarks</div>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              state.additionalRemarks.map((r) => (
+                <tr key={r.morbidit_additionalremarkid}>
+                  <td>{r.userName || '—'}</td>
+                  <td>{r.morbidit_userfeedback || '—'}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button
+                      className="icon-btn"
+                      onClick={() => {
+                        setArEditing({ id: r.morbidit_additionalremarkid, userId: r._morbidit_username_value || '', userName: r.userName || '', feedback: r.morbidit_userfeedback || '' });
+                        setArModalOpen(true);
+                      }}
+                    >
+                      <i className="fa fa-pen" />
+                    </button>{' '}
+                    <button className="icon-btn del" onClick={() => deleteAdditionalRemark(r.morbidit_additionalremarkid)}>
+                      <i className="fa fa-trash" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <PhysicianFeedbackModal open={pfbModalOpen} initial={pfbEditing} onCancel={() => setPfbModalOpen(false)} onSave={savePhysicianFeedback} />
+      <AdditionalRemarkModal open={arModalOpen} initial={arEditing} onCancel={() => setArModalOpen(false)} onSave={saveAdditionalRemark} />
+    </div>
+  );
+}
+
+// ============================ CAPA ============================
+function CapaPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
+  const { toast } = useToast();
+  const cp = state.capa;
+  const [decisions, setDecisions] = useState(cp?.morbidit_committeedecisionsagreedactions || '');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<CapaActionPayload> | null>(null);
+
+  useEffect(() => {
+    setDecisions(cp?.morbidit_committeedecisionsagreedactions || '');
+    setDirty(false);
+  }, [cp]);
+
+  async function ensureCapaId(): Promise<string> {
+    if (cp?.morbidit_capaid) return cp.morbidit_capaid;
+    const res = await Morbidit_capasService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${state.caseId})`, statecode: 0 } as never);
+    const id = res.data?.morbidit_capaid || '';
+    setState((s) => (s ? { ...s, capa: { ...(s.capa || {}), morbidit_capaid: id } as Morbidit_capas } : s));
+    return id;
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const data = { morbidit_committeedecisionsagreedactions: decisions.trim() || null };
+      const id = await ensureCapaId();
+      await Morbidit_capasService.update(id, data as never);
+      setState((s) => (s ? { ...s, capa: { ...(s.capa || {}), ...data, morbidit_capaid: id } as Morbidit_capas } : s));
+      setDirty(false);
+      setFeedback('Saved');
+      setError(false);
+      toast('Saved', 'Changes saved successfully.', 'success');
+    } catch (e) {
+      setError(true);
+      setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveCapaAction(payload: CapaActionPayload) {
+    try {
+      const data: Record<string, unknown> = {
+        morbidit_capaactiontype: payload.type,
+        morbidit_decisionoutcome: payload.decisionOutcome,
+        morbidit_action: payload.action,
+        morbidit_linkedpitfall: payload.pitfall,
+        morbidit_capaactionstatus: payload.status,
+        morbidit_deadline: new Date(payload.deadline).toISOString(),
+      };
+      if (payload.id) {
+        data['morbidit_TaskOwner@odata.bind'] = `/systemusers(${payload.ownerId})`;
+        data['morbidit_DirectTaskOwnerManger@odata.bind'] = `/systemusers(${payload.managerId})`;
+        await Morbidit_capaactionsesService.update(payload.id, data as never);
+        setState((s) =>
+          s
+            ? {
+                ...s,
+                capaActions: s.capaActions.map((a) =>
+                  a.morbidit_capaactionsid === payload.id ? { ...a, ...data, ownerName: payload.ownerName, managerName: payload.managerName } : a
+                ),
+              }
+            : s
+        );
+      } else {
+        const id = await ensureCapaId();
+        data['morbidit_CAPA@odata.bind'] = `/morbidit_capas(${id})`;
+        data['morbidit_TaskOwner@odata.bind'] = `/systemusers(${payload.ownerId})`;
+        data['morbidit_DirectTaskOwnerManger@odata.bind'] = `/systemusers(${payload.managerId})`;
+        (data as Record<string, unknown>).statecode = 0;
+        const res = await Morbidit_capaactionsesService.create(data as never);
+        setState((s) =>
+          s
+            ? {
+                ...s,
+                capaActions: [
+                  ...s.capaActions,
+                  { ...data, morbidit_capaactionsid: res.data?.morbidit_capaactionsid || '', ownerName: payload.ownerName, managerName: payload.managerName } as typeof s.capaActions[number],
+                ],
+              }
+            : s
+        );
+      }
+      setModalOpen(false);
+      toast('CAPA action saved', '', 'success');
+    } catch (e) {
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+  async function deleteCapaAction(id: string) {
+    if (!confirm('Delete this CAPA action?')) return;
+    try {
+      await Morbidit_capaactionsesService.delete(id);
+      setState((s) => (s ? { ...s, capaActions: s.capaActions.filter((a) => a.morbidit_capaactionsid !== id) } : s));
+      toast('Deleted', '', 'success');
+    } catch (e) {
+      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
+    }
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">CAPA</div>
+        </div>
+        <div className="field full">
+          <label className="field-lbl">Committee Decisions &amp; Agreed Actions</label>
+          <textarea
+            className="field-input"
+            rows={3}
+            maxLength={2000}
+            value={decisions}
+            onChange={(e) => {
+              setDecisions(e.target.value);
+              setDirty(true);
+            }}
+          />
+        </div>
+        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+      </div>
+
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">CAPA Actions</div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+          >
+            <svg className="icon" viewBox="0 0 24 24">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add CAPA Action
+          </button>
+        </div>
+        <table className="sub-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Action</th>
+              <th>Linked Pitfall</th>
+              <th>Owner</th>
+              <th>Deadline</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.capaActions.length === 0 ? (
+              <tr>
+                <td colSpan={7}>
+                  <div className="empty">
+                    <div className="empty-title">No CAPA actions</div>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              state.capaActions.map((a) => {
+                const type = CAPA_TYPE.find((x) => x[0] === Number(a.morbidit_capaactiontype))?.[1] || '—';
+                const status = CAPA_STATUS.find((x) => x[0] === Number(a.morbidit_capaactionstatus))?.[1] || '—';
+                const pitLabel = ERRORTYPE.find((x) => x[0] === Number(a.morbidit_linkedpitfall))?.[1]?.split(' (')[0] || '—';
+                const statusCls = Number(a.morbidit_capaactionstatus) === 415920002 || Number(a.morbidit_capaactionstatus) === 415920004 ? 'b-green' : Number(a.morbidit_capaactionstatus) === 415920001 ? 'b-amber' : Number(a.morbidit_capaactionstatus) === 415920003 ? 'b-info' : 'b-gold';
+                return (
+                  <tr key={a.morbidit_capaactionsid}>
+                    <td>
+                      <span className={'badge ' + (Number(a.morbidit_capaactiontype) === 415920000 ? 'b-gold' : 'b-green')}>{type}</span>
+                    </td>
+                    <td>{a.morbidit_action || '—'}</td>
+                    <td>{pitLabel}</td>
+                    <td>{a.ownerName || '—'}</td>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{a.morbidit_deadline ? fmtDate(a.morbidit_deadline) : '—'}</td>
+                    <td>
+                      <span className={'badge ' + statusCls}>{status}</span>
+                    </td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        className="icon-btn"
+                        onClick={() => {
+                          setEditing({
+                            id: a.morbidit_capaactionsid,
+                            type: a.morbidit_capaactiontype,
+                            decisionOutcome: a.morbidit_decisionoutcome,
+                            action: a.morbidit_action || '',
+                            pitfall: a.morbidit_linkedpitfall,
+                            ownerId: a._morbidit_taskowner_value || '',
+                            ownerName: a.ownerName || '',
+                            managerId: a._morbidit_directtaskownermanger_value || '',
+                            managerName: a.managerName || '',
+                            deadline: a.morbidit_deadline || '',
+                            status: a.morbidit_capaactionstatus,
+                          });
+                          setModalOpen(true);
+                        }}
+                      >
+                        <i className="fa fa-pen" />
+                      </button>{' '}
+                      <button className="icon-btn del" onClick={() => deleteCapaAction(a.morbidit_capaactionsid)}>
+                        <i className="fa fa-trash" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <CapaActionModal open={modalOpen} initial={editing} onCancel={() => setModalOpen(false)} onSave={saveCapaAction} />
+    </div>
+  );
+}

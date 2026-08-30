@@ -5,7 +5,7 @@ import { loadCaseList } from '../lib/caseBundle';
 import { exportCasesToExcel } from '../lib/excelExport';
 import { fmtDate, splitDiagnoses } from '../lib/format';
 import { TRIGGER_LABEL } from '../lib/optionSets';
-import { useToast } from '../lib/toast';
+import { useToast } from '../lib/useToast';
 import MultiSelect from '../components/MultiSelect';
 
 type TypeFilter = 'all' | 'review' | 'full';

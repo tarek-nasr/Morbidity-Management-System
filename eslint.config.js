@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // This app intentionally syncs local component state from Dataverse records loaded
+      // on mount / prop change (data fetching, and form drafts mirroring a loaded record) —
+      // the exact "synchronize with an external system" case the rule's own docs carve out.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])
