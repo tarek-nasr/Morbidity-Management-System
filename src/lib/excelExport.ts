@@ -1,0 +1,178 @@
+import * as XLSX from 'xlsx';
+import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
+import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
+import { loadCaseBundles } from './caseBundle';
+import { splitDiagnoses, isoDate, fmtDateTime } from './format';
+import {
+  CAPA_STATUS,
+  CAPA_TYPE,
+  CAUSALITY_OP,
+  DOCTOR_CATEGORY,
+  ERRORTYPE,
+  INDICATOR,
+  INVITATION,
+  OVERALL,
+  SEVERITY_LABEL,
+  PHYS_LABELS,
+  PRIOR_LABELS,
+  COMO_LABELS,
+  TRIGGER_LABEL,
+  labelOf,
+  boolLabel,
+} from './optionSets';
+import { computeMAI } from './maiEngine';
+
+function pillarLabel(val: number | undefined, labels: string[]): string {
+  if (val == null) return '';
+  const idx = val - 415920000;
+  return labels[idx] ?? String(val);
+}
+
+function triggerArrayToLabels(raw: unknown): string {
+  if (!raw) return '';
+  const arr = Array.isArray(raw) ? raw : [raw];
+  return arr
+    .map((v) => TRIGGER_LABEL[parseInt(String(v), 10)])
+    .filter(Boolean)
+    .join('; ');
+}
+
+export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { patient?: Ipd_visits | null })[]): Promise<number> {
+  if (!cases.length) return 0;
+  const caseIds = cases.map((c) => c.morbidit_morbiditycaseid);
+  const bundles = await loadCaseBundles(caseIds);
+
+  const flatRows = cases.map((c) => {
+    const b = bundles[c.morbidit_morbiditycaseid];
+    const p = c.patient || b?.patient || null;
+    const at = b?.attendee || null;
+    const sc = b?.scenario || null;
+    const pr = b?.peer || null;
+    const ap = b?.appraisal || null;
+    const m = b?.mai || null;
+    const cp = b?.capa || null;
+    const maiR = computeMAI(m, b?.pitfalls || []);
+
+    const pfList = maiR.pitfalls;
+    const pitfallsSummary = pfList
+      .map(
+        (pf, i) =>
+          `${i + 1}) ${pf.morbidit_description || ''} — ${labelOf(ERRORTYPE, Number(pf.morbidit_errortype))} — ${
+            Number(pf.morbidit_causality) === 415920000 ? 'Contributing' : 'Non-Contributing'
+          } — Score ${pf.score ?? ''}`
+      )
+      .join(' | ');
+
+    const caList = b?.capaActions || [];
+    const capaActionsSummary = caList
+      .map(
+        (a, i) =>
+          `${i + 1}) ${labelOf(CAPA_TYPE, Number(a.morbidit_capaactiontype))} — ${a.morbidit_action || ''} — Owner: ${
+            a.ownerName || '—'
+          } — Deadline: ${isoDate(a.morbidit_deadline) || '—'} — Status: ${labelOf(CAPA_STATUS, Number(a.morbidit_capaactionstatus))}`
+      )
+      .join(' | ');
+
+    const pfbList = b?.physicianFeedback || [];
+    const physicianFeedbackSummary = pfbList
+      .map((r, i) => `${i + 1}) ${r.morbidit_physicianname || ''} (${r.morbidit_specialty || ''}): ${r.morbidit_treatingphysicianfeedback || ''}`)
+      .join(' | ');
+
+    const arList = b?.additionalRemarks || [];
+    const additionalRemarksSummary = arList.map((r, i) => `${i + 1}) ${r.userName || ''}: ${r.morbidit_userfeedback || ''}`).join(' | ');
+
+    const firstCat = pr?.morbidit_doctorcategory ?? 415920000;
+    const firstReviewer = String(firstCat) === '415920001' ? pr?.morbidit_firstpeerreviewertext || '' : b?.peerReviewerName || '';
+    const secondCat = pr?.morbidit_seconddoctorcategory ?? 415920000;
+    const secondReviewer = String(secondCat) === '415920001' ? pr?.morbidit_secondpeerreviewertext || '' : b?.secondPeerReviewerName || '';
+
+    return {
+      'Case ID': c.morbidit_name || '',
+      'Case Type': c.morbidit_typeofinvestigation === 415920000 ? 'Case Review' : 'Morbidity Review',
+      'Patient Name': p?.sickleav_patientname || '',
+      MRN: p?.ipd_patientcode || '',
+      Age: p?.cpg_patientage ?? '',
+      Specialty: p?.ipd_mainspecialty || '',
+      'Treating Physician': p?.ipd_doctorname || '',
+      Admitted: isoDate(p?.ipd_accommodationstartdate),
+      BU: p?.ipd_bu || '',
+      Diagnosis: splitDiagnoses(p?.ipd_diagnosis).join(', '),
+      'Trigger(s)': triggerArrayToLabels(c.morbidit_morbiditytrigger),
+      'Reason for Investigation': c.morbidit_reasonforinvestigation || '',
+      'Case Submitted': fmtDateTime(c.createdon),
+      'Meeting: Department Involved': at?.morbidit_departmentinvolved || '',
+      'Meeting: Acceptance': boolLabel(at?.morbidit_meetingacceptance),
+      'Meeting: Scheduled Date/Time': fmtDateTime(at?.morbidit_schedulemeeting),
+      'Meeting: Scheduling Note': at?.morbidit_schedullingnote || '',
+      'Meeting: Medical Director Invitation': labelOf(INVITATION, Number(at?.morbidit_medicaldirectorinvitation)),
+      'Meeting: Clinical Coordinator Invitation': labelOf(INVITATION, Number(at?.morbidit_clinicalcoordinatorinvitation)),
+      'Meeting: Clinical Governance Invitation': labelOf(INVITATION, Number(at?.morbidit_clinicalgovernanceinvitation)),
+      'Meeting: Quality Team Invitation': labelOf(INVITATION, Number(at?.morbidit_qualityteeminvitation)),
+      'Meeting: Treating Physician Invitation': labelOf(INVITATION, Number(at?.morbidit_treatingphysicianinvitation)),
+      'Scenario: Admission Timeline': sc?.morbidit_admissiontimelinechronological || '',
+      'Scenario: Clinical Decision Points': sc?.morbidit_clinicaldecisionpoints || '',
+      'Scenario: Summary Narrative': sc?.morbidit_summarynarrative || '',
+      'Peer: Doctor Category': labelOf(DOCTOR_CATEGORY, Number(firstCat)),
+      'Peer: First Reviewer': firstReviewer,
+      'Peer: Clinical Management Assessment': pr?.morbidit_clinicalmanagementassesment || '',
+      'Peer: Standard of Care Assessment': pr?.morbidit_standardofcareassessment || '',
+      'Peer: Identified Clinical Pitfalls': pr?.morbidit_identifiedclinicalpitfalls || '',
+      'Peer: Outcome Judged Preventable?': boolLabel(pr?.morbidit_wastheoutcomejudgedtobepreventable),
+      'Peer: Gap Between Procedures & Practice?': boolLabel(pr?.morbidit_isthereagapbetweenproceduresandpractice),
+      'Peer: Risk Reduction Strategies': pr?.morbidit_riskreductionstrategies || '',
+      'Peer: Causality Opinion': labelOf(CAUSALITY_OP, Number(pr?.morbidit_causalityopinion)),
+      'Peer: Overall Opinion': labelOf(OVERALL, Number(pr?.morbidit_overallopinion)),
+      'Peer: Request Second Review?': boolLabel(pr?.morbidit_requestsecondpeerreview),
+      'Peer 2nd: Doctor Category': pr?.morbidit_requestsecondpeerreview === true ? labelOf(DOCTOR_CATEGORY, Number(secondCat)) : '',
+      'Peer 2nd: Reviewer': pr?.morbidit_requestsecondpeerreview === true ? secondReviewer : '',
+      'Peer 2nd: Clinical Management Assessment': pr?.morbidit_secondclinicalmanagementassessment || '',
+      'Peer 2nd: Standard of Care Assessment': pr?.morbidit_secondstandardofcareassessment || '',
+      'Peer 2nd: Identified Clinical Pitfalls': pr?.morbidit_secondidentifiedclinicalpitfalls || '',
+      'Peer 2nd: Outcome Judged Preventable?': boolLabel(pr?.morbidit_secondwastheoutcomejudgedtobepreventable),
+      'Peer 2nd: Gap Between Procedures & Practice?': boolLabel(pr?.morbidit_secondthereagapbetweenprocedureandpractice),
+      'Peer 2nd: Risk Reduction Strategies': pr?.morbidit_secondriskreductionstrategies || '',
+      'Peer 2nd: Causality Opinion': labelOf(CAUSALITY_OP, Number(pr?.morbidit_secondcausalityopinion)),
+      'Peer 2nd: Overall Opinion': labelOf(OVERALL, Number(pr?.morbidit_secondoverallopinion)),
+      'Appraisal: Literature Review': ap?.morbidit_literaturereviewofpublishedevidence || '',
+      'Appraisal: Indicator Status': labelOf(INDICATOR, Number(ap?.morbidit_indicatorstatus)),
+      'Appraisal: Justification / Context': ap?.morbidit_justificationcontext || '',
+      'MAI: Severity (S)': m?.morbidit_severityofmorbiditys != null ? SEVERITY_LABEL[m.morbidit_severityofmorbiditys] || '' : '',
+      'MAI: Physiologic Status': pillarLabel(m?.morbidit_physiologicstatus, PHYS_LABELS),
+      'MAI: Prior Complication Status': pillarLabel(m?.morbidit_priorcomplicationstatus, PRIOR_LABELS),
+      'MAI: Comorbidity Burden': pillarLabel(m?.morbidit_comorbidityburden, COMO_LABELS),
+      'MAI: Total SOI Score (Mult)': m?.morbidit_totalsoiscore ?? '',
+      'MAI: Total MAI Score': m?.morbidit_maitotalscoring ?? '',
+      'CAPA: Committee Decisions & Agreed Actions': cp?.morbidit_committeedecisionsagreedactions || '',
+      'Pitfalls: Count': pfList.length,
+      'Pitfalls: Summary': pitfallsSummary,
+      'CAPA Actions: Count': caList.length,
+      'CAPA Actions: Summary': capaActionsSummary,
+      'Physician Feedback: Count': pfbList.length,
+      'Physician Feedback: Summary': physicianFeedbackSummary,
+      'Additional Remarks: Count': arList.length,
+      'Additional Remarks: Summary': additionalRemarksSummary,
+    };
+  });
+
+  const ws = XLSX.utils.json_to_sheet(flatRows);
+  if (ws['!ref']) {
+    ws['!autofilter'] = { ref: ws['!ref'] };
+    const headers = Object.keys(flatRows[0] || {});
+    ws['!cols'] = headers.map((h) => {
+      let maxLen = h.length;
+      flatRows.forEach((r) => {
+        const v = (r as Record<string, unknown>)[h];
+        if (v != null) {
+          const len = String(v).length;
+          if (len > maxLen) maxLen = len;
+        }
+      });
+      return { wch: Math.min(Math.max(maxLen + 2, 10), 60) };
+    });
+  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Morbidity Cases');
+  const filename = `MorbidityOS_Export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  return cases.length;
+}

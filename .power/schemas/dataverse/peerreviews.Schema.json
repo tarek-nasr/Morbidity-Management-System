@@ -1,0 +1,887 @@
+{
+  "name": "morbidit_peerreview",
+  "title": "Peer Reviews",
+  "schema": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "x-ms-dataverse-entity": true,
+      "x-ms-dataverse-entityset": "morbidit_peerreviews",
+      "x-ms-dataverse-primary-id": "morbidit_peerreviewid",
+      "x-ms-dataverse-primary-name": "morbidit_name",
+      "properties": {
+        "createdby": {
+          "type": "string",
+          "title": "Created By",
+          "x-ms-dataverse-attribute": "createdby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "CreatedBy",
+          "x-ms-read-only": true
+        },
+        "createdbyname": {
+          "type": "string",
+          "title": "createdbyname",
+          "x-ms-dataverse-attribute": "createdbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedByName",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "createdbyyominame": {
+          "type": "string",
+          "title": "createdbyyominame",
+          "x-ms-dataverse-attribute": "createdbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedByYomiName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "createdon": {
+          "type": "string",
+          "title": "Created On",
+          "x-ms-dataverse-attribute": "createdon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "CreatedOn",
+          "x-ms-read-only": true
+        },
+        "createdonbehalfby": {
+          "type": "string",
+          "title": "Created By (Delegate)",
+          "x-ms-dataverse-attribute": "createdonbehalfby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "CreatedOnBehalfBy",
+          "x-ms-read-only": true
+        },
+        "createdonbehalfbyname": {
+          "type": "string",
+          "title": "createdonbehalfbyname",
+          "x-ms-dataverse-attribute": "createdonbehalfbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedOnBehalfByName",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "createdonbehalfbyyominame": {
+          "type": "string",
+          "title": "createdonbehalfbyyominame",
+          "x-ms-dataverse-attribute": "createdonbehalfbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "CreatedOnBehalfByYomiName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "importsequencenumber": {
+          "type": "string",
+          "title": "Import Sequence Number",
+          "x-ms-dataverse-attribute": "importsequencenumber",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "ImportSequenceNumber"
+        },
+        "modifiedby": {
+          "type": "string",
+          "title": "Modified By",
+          "x-ms-dataverse-attribute": "modifiedby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ModifiedBy",
+          "x-ms-read-only": true
+        },
+        "modifiedbyname": {
+          "type": "string",
+          "title": "modifiedbyname",
+          "x-ms-dataverse-attribute": "modifiedbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedByName",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "modifiedbyyominame": {
+          "type": "string",
+          "title": "modifiedbyyominame",
+          "x-ms-dataverse-attribute": "modifiedbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedByYomiName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "modifiedon": {
+          "type": "string",
+          "title": "Modified On",
+          "x-ms-dataverse-attribute": "modifiedon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "ModifiedOn",
+          "x-ms-read-only": true
+        },
+        "modifiedonbehalfby": {
+          "type": "string",
+          "title": "Modified By (Delegate)",
+          "x-ms-dataverse-attribute": "modifiedonbehalfby",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "ModifiedOnBehalfBy",
+          "x-ms-read-only": true
+        },
+        "modifiedonbehalfbyname": {
+          "type": "string",
+          "title": "modifiedonbehalfbyname",
+          "x-ms-dataverse-attribute": "modifiedonbehalfbyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedOnBehalfByName",
+          "x-ms-read-only": true,
+          "maxLength": 100
+        },
+        "modifiedonbehalfbyyominame": {
+          "type": "string",
+          "title": "modifiedonbehalfbyyominame",
+          "x-ms-dataverse-attribute": "modifiedonbehalfbyyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "ModifiedOnBehalfByYomiName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "morbidit_additionalnotes": {
+          "type": "string",
+          "title": "Additional Notes",
+          "x-ms-dataverse-attribute": "morbidit_additionalnotes",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_AdditionalNotes",
+          "maxLength": 2000
+        },
+        "morbidit_causalityopinion": {
+          "type": "string",
+          "title": "Causality Opinion",
+          "x-ms-dataverse-attribute": "morbidit_causalityopinion",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_CausalityOpinion",
+          "enum": [
+            "Yes - Pitfalls directly caused morbidity",
+            "Partial - Pitfalls contributed",
+            "No - Morbidity would have occurred regardless"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002
+          ],
+          "Color": [
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "c369ac81-fb6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Causality Opinion",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_causalityopinionname": {
+          "type": "string",
+          "title": "morbidit_causalityopinionname",
+          "x-ms-dataverse-attribute": "morbidit_causalityopinionname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_causalityopinionName",
+          "x-ms-read-only": true
+        },
+        "morbidit_clinicalmanagementassesment": {
+          "type": "string",
+          "title": "Clinical Management Assessment",
+          "x-ms-dataverse-attribute": "morbidit_clinicalmanagementassesment",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_ClinicalManagementAssesment",
+          "maxLength": 2000
+        },
+        "morbidit_doctorcategory": {
+          "type": "string",
+          "title": "Doctor Category",
+          "x-ms-dataverse-attribute": "morbidit_doctorcategory",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_DoctorCategory",
+          "enum": [
+            "Exclusive",
+            "Non-Exclusive"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "88fdb076-c27e-f111-ab0e-7ced8d92541b",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Doctor Category",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_doctorcategoryname": {
+          "type": "string",
+          "title": "morbidit_doctorcategoryname",
+          "x-ms-dataverse-attribute": "morbidit_doctorcategoryname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_doctorcategoryName",
+          "x-ms-read-only": true
+        },
+        "morbidit_firstpeerreviewer": {
+          "type": "string",
+          "title": "First Peer Reviewer",
+          "x-ms-dataverse-attribute": "morbidit_firstpeerreviewer",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_FirstPeerReviewer"
+        },
+        "morbidit_firstpeerreviewername": {
+          "type": "string",
+          "title": "morbidit_firstpeerreviewername",
+          "x-ms-dataverse-attribute": "morbidit_firstpeerreviewername",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_FirstPeerReviewerName",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
+        "morbidit_firstpeerreviewertext": {
+          "type": "string",
+          "title": "First Peer Reviewer",
+          "x-ms-dataverse-attribute": "morbidit_firstpeerreviewertext",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_FirstPeerReviewerText",
+          "maxLength": 100
+        },
+        "morbidit_firstpeerrevieweryominame": {
+          "type": "string",
+          "title": "morbidit_firstpeerrevieweryominame",
+          "x-ms-dataverse-attribute": "morbidit_firstpeerrevieweryominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_FirstPeerReviewerYomiName",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
+        "morbidit_identifiedclinicalpitfalls": {
+          "type": "string",
+          "title": "Identified Clinical Pitfalls",
+          "x-ms-dataverse-attribute": "morbidit_identifiedclinicalpitfalls",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_IdentifiedClinicalPitfalls",
+          "maxLength": 2000
+        },
+        "morbidit_isthereagapbetweenproceduresandpractice": {
+          "type": "string",
+          "title": "Is there a gap between procedures and practice?",
+          "x-ms-dataverse-attribute": "morbidit_isthereagapbetweenproceduresandpractice",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "morbidit_Isthereagapbetweenproceduresandpractice",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "7e9a7047-f36e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Is there a gap between procedures and practice?",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "morbidit_isthereagapbetweenproceduresandpracticename": {
+          "type": "string",
+          "title": "morbidit_isthereagapbetweenproceduresandpracticename",
+          "x-ms-dataverse-attribute": "morbidit_isthereagapbetweenproceduresandpracticename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_isthereagapbetweenproceduresandpracticeName",
+          "x-ms-read-only": true
+        },
+        "morbidit_morbiditycase": {
+          "type": "string",
+          "title": "Morbidity Case",
+          "x-ms-dataverse-attribute": "morbidit_morbiditycase",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_MorbidityCase"
+        },
+        "morbidit_morbiditycasename": {
+          "type": "string",
+          "title": "morbidit_morbiditycasename",
+          "x-ms-dataverse-attribute": "morbidit_morbiditycasename",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_MorbidityCaseName",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "morbidit_name": {
+          "type": "string",
+          "title": "Name",
+          "x-ms-dataverse-attribute": "morbidit_name",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_Name",
+          "x-ms-dataverse-primary-name": true,
+          "required": true,
+          "maxLength": 850
+        },
+        "morbidit_overallopinion": {
+          "type": "string",
+          "title": "Overall Opinion",
+          "x-ms-dataverse-attribute": "morbidit_overallopinion",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_OverallOpinion",
+          "enum": [
+            "Care was appropriate",
+            "Care was suboptimal",
+            "Care was significantly deficient",
+            "Negligent"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002,
+            415920003
+          ],
+          "Color": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "9b7236ca-fb6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Overall Opinion",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_overallopinionname": {
+          "type": "string",
+          "title": "morbidit_overallopinionname",
+          "x-ms-dataverse-attribute": "morbidit_overallopinionname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_overallopinionName",
+          "x-ms-read-only": true
+        },
+        "morbidit_peerreviewid": {
+          "type": "string",
+          "title": "Peer Review",
+          "x-ms-dataverse-attribute": "morbidit_peerreviewid",
+          "x-ms-dataverse-type": "UniqueidentifierType",
+          "x-ms-schema-name": "morbidit_PeerReviewId",
+          "x-ms-dataverse-primary-id": true,
+          "required": true,
+          "x-ms-keyType": "primary"
+        },
+        "morbidit_reasonforsecondreview": {
+          "type": "string",
+          "title": "Reason for Second Review",
+          "x-ms-dataverse-attribute": "morbidit_reasonforsecondreview",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_ReasonforSecondReview",
+          "enum": [
+            "First opinion is inconclusive",
+            "Other - Specify in notes"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "5aff3f68-fe6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Reason for Second Review",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_reasonforsecondreviewname": {
+          "type": "string",
+          "title": "morbidit_reasonforsecondreviewname",
+          "x-ms-dataverse-attribute": "morbidit_reasonforsecondreviewname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_reasonforsecondreviewName",
+          "x-ms-read-only": true
+        },
+        "morbidit_requestsecondpeerreview": {
+          "type": "string",
+          "title": "Request Second Peer Review",
+          "x-ms-dataverse-attribute": "morbidit_requestsecondpeerreview",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "morbidit_RequestSecondPeerReview",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "348d01d2-fd6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Request Second Peer Review",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "morbidit_requestsecondpeerreviewname": {
+          "type": "string",
+          "title": "morbidit_requestsecondpeerreviewname",
+          "x-ms-dataverse-attribute": "morbidit_requestsecondpeerreviewname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_requestsecondpeerreviewName",
+          "x-ms-read-only": true
+        },
+        "morbidit_riskreductionstrategies": {
+          "type": "string",
+          "title": "Risk Reduction Strategies",
+          "x-ms-dataverse-attribute": "morbidit_riskreductionstrategies",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_RiskReductionStrategies",
+          "maxLength": 2000
+        },
+        "morbidit_secondcausalityopinion": {
+          "type": "string",
+          "title": "Causality Opinion",
+          "x-ms-dataverse-attribute": "morbidit_secondcausalityopinion",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_SecondCausalityOpinion",
+          "enum": [
+            "Yes - Pitfalls directly caused morbidity",
+            "Partial - Pitfalls contributed",
+            "No - Morbidity would have occurred regardless"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002
+          ],
+          "Color": [
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "c369ac81-fb6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Causality Opinion",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_secondcausalityopinionname": {
+          "type": "string",
+          "title": "morbidit_secondcausalityopinionname",
+          "x-ms-dataverse-attribute": "morbidit_secondcausalityopinionname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_secondcausalityopinionName",
+          "x-ms-read-only": true
+        },
+        "morbidit_secondclinicalmanagementassessment": {
+          "type": "string",
+          "title": "Clinical Management Assessment",
+          "x-ms-dataverse-attribute": "morbidit_secondclinicalmanagementassessment",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_SecondClinicalManagementAssessment",
+          "maxLength": 2000
+        },
+        "morbidit_seconddoctorcategory": {
+          "type": "string",
+          "title": "Doctor Category",
+          "x-ms-dataverse-attribute": "morbidit_seconddoctorcategory",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_SecondDoctorCategory",
+          "enum": [
+            "Exclusive",
+            "Non-Exclusive"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "88fdb076-c27e-f111-ab0e-7ced8d92541b",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Doctor Category",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_seconddoctorcategoryname": {
+          "type": "string",
+          "title": "morbidit_seconddoctorcategoryname",
+          "x-ms-dataverse-attribute": "morbidit_seconddoctorcategoryname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_seconddoctorcategoryName",
+          "x-ms-read-only": true
+        },
+        "morbidit_secondidentifiedclinicalpitfalls": {
+          "type": "string",
+          "title": "Identified Clinical Pitfalls",
+          "x-ms-dataverse-attribute": "morbidit_secondidentifiedclinicalpitfalls",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_SecondIdentifiedClinicalPitfalls",
+          "maxLength": 2000
+        },
+        "morbidit_secondoverallopinion": {
+          "type": "string",
+          "title": "Overall Opinion",
+          "x-ms-dataverse-attribute": "morbidit_secondoverallopinion",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_SecondOverallOpinion",
+          "enum": [
+            "Care was appropriate",
+            "Care was suboptimal",
+            "Care was significantly deficient",
+            "Negligent"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002,
+            415920003
+          ],
+          "Color": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "9b7236ca-fb6e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Overall Opinion",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_secondoverallopinionname": {
+          "type": "string",
+          "title": "morbidit_secondoverallopinionname",
+          "x-ms-dataverse-attribute": "morbidit_secondoverallopinionname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_secondoverallopinionName",
+          "x-ms-read-only": true
+        },
+        "morbidit_secondpeerreviewer": {
+          "type": "string",
+          "title": "Second Peer Reviewer",
+          "x-ms-dataverse-attribute": "morbidit_secondpeerreviewer",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_SecondPeerReviewer"
+        },
+        "morbidit_secondpeerreviewername": {
+          "type": "string",
+          "title": "morbidit_secondpeerreviewername",
+          "x-ms-dataverse-attribute": "morbidit_secondpeerreviewername",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_SecondPeerReviewerName",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
+        "morbidit_secondpeerreviewertext": {
+          "type": "string",
+          "title": "Second Peer Reviewer",
+          "x-ms-dataverse-attribute": "morbidit_secondpeerreviewertext",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_SecondPeerReviewertext",
+          "maxLength": 100
+        },
+        "morbidit_secondpeerrevieweryominame": {
+          "type": "string",
+          "title": "morbidit_secondpeerrevieweryominame",
+          "x-ms-dataverse-attribute": "morbidit_secondpeerrevieweryominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_SecondPeerReviewerYomiName",
+          "x-ms-read-only": true,
+          "maxLength": 200
+        },
+        "morbidit_secondriskreductionstrategies": {
+          "type": "string",
+          "title": "Risk Reduction Strategies",
+          "x-ms-dataverse-attribute": "morbidit_secondriskreductionstrategies",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_SecondRiskReductionStrategies",
+          "maxLength": 2000
+        },
+        "morbidit_secondstandardofcareassessment": {
+          "type": "string",
+          "title": "Standard of Care Assessment",
+          "x-ms-dataverse-attribute": "morbidit_secondstandardofcareassessment",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_SecondStandardofCareAssessment",
+          "maxLength": 2000
+        },
+        "morbidit_secondthereagapbetweenprocedureandpractice": {
+          "type": "string",
+          "title": "Is there a gap between procedures and practice?",
+          "x-ms-dataverse-attribute": "morbidit_secondthereagapbetweenprocedureandpractice",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "morbidit_Secondthereagapbetweenprocedureandpractice",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "ed3b92e9-056f-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Second there a gap between procedure and practice?",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "morbidit_secondthereagapbetweenprocedureandpracticename": {
+          "type": "string",
+          "title": "morbidit_secondthereagapbetweenprocedureandpracticename",
+          "x-ms-dataverse-attribute": "morbidit_secondthereagapbetweenprocedureandpracticename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_secondthereagapbetweenprocedureandpracticeName",
+          "x-ms-read-only": true
+        },
+        "morbidit_secondwastheoutcomejudgedtobepreventable": {
+          "type": "string",
+          "title": "Was the outcome judged to be preventable?",
+          "x-ms-dataverse-attribute": "morbidit_secondwastheoutcomejudgedtobepreventable",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "morbidit_SecondWastheoutcomejudgedtobepreventable",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "bf26092f-056f-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Second Was the outcome judged to be preventable?",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "morbidit_secondwastheoutcomejudgedtobepreventablename": {
+          "type": "string",
+          "title": "morbidit_secondwastheoutcomejudgedtobepreventablename",
+          "x-ms-dataverse-attribute": "morbidit_secondwastheoutcomejudgedtobepreventablename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_secondwastheoutcomejudgedtobepreventableName",
+          "x-ms-read-only": true
+        },
+        "morbidit_standardofcareassessment": {
+          "type": "string",
+          "title": "Standard of Care Assessment",
+          "x-ms-dataverse-attribute": "morbidit_standardofcareassessment",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_StandardofCareAssessment",
+          "maxLength": 2000
+        },
+        "morbidit_wastheoutcomejudgedtobepreventable": {
+          "type": "string",
+          "title": "Was the outcome judged to be preventable?",
+          "x-ms-dataverse-attribute": "morbidit_wastheoutcomejudgedtobepreventable",
+          "x-ms-dataverse-type": "BooleanType",
+          "x-ms-schema-name": "morbidit_Wastheoutcomejudgedtobepreventable",
+          "enum": [
+            "No",
+            "Yes"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "3a32d167-f36e-f111-ab0c-000d3ac2559d",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Was the outcome judged to be preventable?",
+          "x-ms-optionSetType": "Boolean"
+        },
+        "morbidit_wastheoutcomejudgedtobepreventablename": {
+          "type": "string",
+          "title": "morbidit_wastheoutcomejudgedtobepreventablename",
+          "x-ms-dataverse-attribute": "morbidit_wastheoutcomejudgedtobepreventablename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_wastheoutcomejudgedtobepreventableName",
+          "x-ms-read-only": true
+        },
+        "overriddencreatedon": {
+          "type": "string",
+          "title": "Record Created On",
+          "x-ms-dataverse-attribute": "overriddencreatedon",
+          "x-ms-dataverse-type": "DateTimeType",
+          "x-ms-schema-name": "OverriddenCreatedOn"
+        },
+        "ownerid": {
+          "type": "string",
+          "title": "Owner",
+          "x-ms-dataverse-attribute": "ownerid",
+          "x-ms-dataverse-type": "OwnerType",
+          "x-ms-schema-name": "OwnerId",
+          "required": true
+        },
+        "owneridname": {
+          "type": "string",
+          "title": "owneridname",
+          "x-ms-dataverse-attribute": "owneridname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwnerIdName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owneridtype": {
+          "type": "string",
+          "title": "owneridtype",
+          "x-ms-dataverse-attribute": "owneridtype",
+          "x-ms-dataverse-type": "EntityNameType",
+          "x-ms-schema-name": "OwnerIdType",
+          "required": true
+        },
+        "owneridyominame": {
+          "type": "string",
+          "title": "owneridyominame",
+          "x-ms-dataverse-attribute": "owneridyominame",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwnerIdYomiName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owningbusinessunit": {
+          "type": "string",
+          "title": "Owning Business Unit",
+          "x-ms-dataverse-attribute": "owningbusinessunit",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningBusinessUnit",
+          "x-ms-read-only": true
+        },
+        "owningbusinessunitname": {
+          "type": "string",
+          "title": "owningbusinessunitname",
+          "x-ms-dataverse-attribute": "owningbusinessunitname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "OwningBusinessUnitName",
+          "x-ms-read-only": true,
+          "required": true,
+          "maxLength": 100
+        },
+        "owningteam": {
+          "type": "string",
+          "title": "Owning Team",
+          "x-ms-dataverse-attribute": "owningteam",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningTeam",
+          "x-ms-read-only": true
+        },
+        "owninguser": {
+          "type": "string",
+          "title": "Owning User",
+          "x-ms-dataverse-attribute": "owninguser",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "OwningUser",
+          "x-ms-read-only": true
+        },
+        "statecode": {
+          "type": "string",
+          "title": "Status",
+          "x-ms-dataverse-attribute": "statecode",
+          "x-ms-dataverse-type": "StateType",
+          "x-ms-schema-name": "statecode",
+          "required": true,
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "x-ms-enum-values": [
+            0,
+            1
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "e28f879b-b969-f111-ab0c-000d3a39a2fc",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Status",
+          "x-ms-optionSetType": "State"
+        },
+        "statecodename": {
+          "type": "string",
+          "title": "statecodename",
+          "x-ms-dataverse-attribute": "statecodename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "statecodeName",
+          "x-ms-read-only": true
+        },
+        "statuscode": {
+          "type": "string",
+          "title": "Status Reason",
+          "x-ms-dataverse-attribute": "statuscode",
+          "x-ms-dataverse-type": "StatusType",
+          "x-ms-schema-name": "statuscode",
+          "enum": [
+            "Active",
+            "Inactive"
+          ],
+          "x-ms-enum-values": [
+            1,
+            2
+          ],
+          "Color": [
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "ec8f879b-b969-f111-ab0c-000d3a39a2fc",
+          "x-ms-isGlobal": false,
+          "x-ms-optionsetdisplayname": "Status Reason",
+          "x-ms-optionSetType": "Status"
+        },
+        "statuscodename": {
+          "type": "string",
+          "title": "statuscodename",
+          "x-ms-dataverse-attribute": "statuscodename",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "statuscodeName",
+          "x-ms-read-only": true
+        },
+        "timezoneruleversionnumber": {
+          "type": "string",
+          "title": "Time Zone Rule Version Number",
+          "x-ms-dataverse-attribute": "timezoneruleversionnumber",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "TimeZoneRuleVersionNumber"
+        },
+        "utcconversiontimezonecode": {
+          "type": "string",
+          "title": "UTC Conversion Time Zone Code",
+          "x-ms-dataverse-attribute": "utcconversiontimezonecode",
+          "x-ms-dataverse-type": "IntegerType",
+          "x-ms-schema-name": "UTCConversionTimeZoneCode"
+        },
+        "versionnumber": {
+          "type": "string",
+          "title": "Version Number",
+          "x-ms-dataverse-attribute": "versionnumber",
+          "x-ms-dataverse-type": "BigIntType",
+          "x-ms-schema-name": "VersionNumber",
+          "x-ms-read-only": true
+        }
+      },
+      "required": [
+        "createdbyyominame",
+        "createdonbehalfbyyominame",
+        "modifiedbyyominame",
+        "modifiedonbehalfbyyominame",
+        "morbidit_name",
+        "morbidit_peerreviewid",
+        "ownerid",
+        "owneridname",
+        "owneridtype",
+        "owneridyominame",
+        "owningbusinessunitname",
+        "statecode"
+      ]
+    }
+  }
+}
