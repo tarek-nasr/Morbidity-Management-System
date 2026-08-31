@@ -5,6 +5,7 @@ import { getPatientById, searchPatients, type SearchScope } from '../lib/patient
 import { fmtDate } from '../lib/format';
 import { TRIGGER_GROUPS } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
+import Icon from '../components/Icon';
 
 interface Props {
   caseId?: string;
@@ -185,7 +186,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
 
       <div className="nr-card">
         <div className="nr-card-header">
-          <i className="fa fa-magnifying-glass nr-card-icon" />
+          <Icon name="search" className="nr-card-icon" />
           <span className="nr-card-title">Patient Lookup</span>
         </div>
         <p className="nr-card-desc">Search the IPD Visit table by Visit ID, Patient Code, Patient Name, BU, or Phone. Select and confirm the correct patient before continuing.</p>
@@ -210,12 +211,12 @@ export default function NewRequest({ caseId, onDone }: Props) {
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               />
               <button className="btn btn-primary" onClick={handleSearch} disabled={searching}>
-                <i className={'fa ' + (searching ? 'fa-spinner fa-spin' : 'fa-magnifying-glass')} /> Search
+                <Icon name={searching ? 'spinner' : 'search'} spin={searching} /> Search
               </button>
             </div>
             {searching ? (
               <div className="nr-searching">
-                <i className="fa fa-spinner fa-spin" /> Searching…
+                <Icon name="spinner" spin /> Searching…
               </div>
             ) : results.length ? (
               <div className="nr-results-list">
@@ -241,7 +242,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
           <div className="nr-patient-confirmed">
             <div className="npc-header">
               <div className="npc-check">
-                <i className="fa fa-circle-check" /> Selected Patient
+                <Icon name="checkCircle" /> Selected Patient
               </div>
               {!viewingExisting && (
                 <button className="nr-change-btn" onClick={clearPatient}>
@@ -287,7 +288,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
         <>
           <div className="nr-card">
             <div className="nr-card-header">
-              <i className="fa fa-square-check nr-card-icon" />
+              <Icon name="clipboardCheck" className="nr-card-icon" />
               <span className="nr-card-title">Type of Investigation</span>
             </div>
             <p className="nr-card-desc">Select the type of investigation for this submission. Trigger selection is only required for a Morbidity Review.</p>
@@ -314,7 +315,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
           {investigationType === 415920001 && (
             <div className="nr-card">
               <div className="nr-card-header">
-                <i className="fa fa-triangle-exclamation nr-card-icon" />
+                <Icon name="alertTriangle" className="nr-card-icon" />
                 <span className="nr-card-title">Trigger Selection</span>
               </div>
               <p className="nr-card-desc">Select all applicable triggers. At least one is required.</p>
@@ -344,7 +345,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
 
           <div className="nr-card">
             <div className="nr-card-header">
-              <i className="fa fa-pen-to-square nr-card-icon" />
+              <Icon name="edit" className="nr-card-icon" />
               <span className="nr-card-title">Reason for Investigation</span>
             </div>
             <p className="nr-card-desc">Provide clinical context. This forms part of the permanent case record.</p>
@@ -366,10 +367,10 @@ export default function NewRequest({ caseId, onDone }: Props) {
 
           <div className="nr-footer">
             <button className="btn btn-outline" onClick={onDone}>
-              <i className="fa fa-arrow-left" /> Back
+              <Icon name="arrowLeft" /> Back
             </button>
             <button className="btn btn-primary" disabled={!canSubmit || submitting} onClick={handleSubmit}>
-              <i className={'fa ' + (submitting ? 'fa-spinner fa-spin' : viewingExisting ? 'fa-floppy-disk' : 'fa-paper-plane')} />{' '}
+              <Icon name={submitting ? 'spinner' : viewingExisting ? 'save' : 'send'} spin={submitting} />{' '}
               {submitting ? (viewingExisting ? 'Updating…' : 'Submitting…') : viewingExisting ? (hasChanged ? 'Update Case Request' : 'Already Submitted') : 'Submit Case Request'}
             </button>
           </div>

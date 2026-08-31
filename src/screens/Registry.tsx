@@ -7,6 +7,7 @@ import { fmtDate, splitDiagnoses } from '../lib/format';
 import { TRIGGER_LABEL } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
 import MultiSelect from '../components/MultiSelect';
+import Icon from '../components/Icon';
 
 type TypeFilter = 'all' | 'review' | 'full';
 
@@ -165,10 +166,10 @@ export default function Registry({ onOpenCase, onNew }: Props) {
             <input className="search-input" type="text" maxLength={2000} placeholder="Search cases…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <button className="btn btn-outline btn-sm" onClick={handleExport} disabled={exporting} title="Export the currently filtered/searched cases to Excel">
-            <i className={'fa ' + (exporting ? 'fa-spinner fa-spin' : 'fa-file-excel')} /> Export to Excel
+            <Icon name={exporting ? 'spinner' : 'export'} spin={exporting} /> {exporting ? 'Exporting…' : 'Export to Excel'}
           </button>
-          <button className="btn btn-outline btn-sm" onClick={load} title="Refresh list">
-            <i className="fa fa-rotate-right" /> Refresh
+          <button className="btn btn-outline btn-sm" onClick={load} disabled={loading} title="Refresh list">
+            <Icon name="refresh" spin={loading} /> {loading ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>
@@ -243,16 +244,9 @@ export default function Registry({ onOpenCase, onNew }: Props) {
             {loading ? (
               <tr>
                 <td colSpan={5}>
-                  <div className="empty">
-                    <div className="empty-icon">
-                      <svg className="icon" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="12" />
-                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                      </svg>
-                    </div>
-                    <div className="empty-title">Loading…</div>
-                    <div className="empty-sub">Fetching cases from Dataverse</div>
+                  <div className="loading-full" style={{ height: 'auto', padding: '30px 20px' }}>
+                    <div className="spinner" />
+                    <div>Loading cases…</div>
                   </div>
                 </td>
               </tr>

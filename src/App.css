@@ -26,6 +26,8 @@ html,body,#root{height:100%}
 body{font-family:var(--body);background:var(--canvas);color:var(--text-primary);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;}
 svg.icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:inline-block;vertical-align:middle;}
 .ov-fa-icon{font-size:14px;color:var(--muted);margin-right:4px;width:16px;text-align:center;}
+svg.icon.icon-inline{width:13px;height:13px;color:var(--muted);margin-right:6px;vertical-align:-2px;}
+svg.icon.icon-spin{animation:spin .8s linear infinite;}
 .topbar{height:52px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 18px;position:fixed;top:0;left:0;right:0;z-index:60;box-shadow:var(--shadow-sm);}
 .tb-left{display:flex;align-items:center;gap:11px;}
 .tb-logo{width:32px;height:32px;border-radius:var(--r-sm);background:var(--grad-gold);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-gold);}
@@ -222,6 +224,7 @@ svg.icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;str
 .nr-card{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 22px;margin-bottom:14px;box-shadow:var(--shadow-sm);}
 .nr-card-header{display:flex;align-items:center;gap:9px;margin-bottom:5px;}
 .nr-card-icon{font-size:15px;color:var(--gold-dark);}
+svg.icon.nr-card-icon{width:15px;height:15px;}
 .nr-card-title{font:700 15px var(--sans);color:var(--brand-black);}
 .nr-card-desc{font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5;}
 .nr-scope-tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap;}
@@ -315,6 +318,7 @@ svg.icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;str
 .risk-table tr td:last-child{border-radius:0 var(--r-md) var(--r-md) 0;text-align:right;}
 .dash-note{font-size:11px;color:var(--muted);margin-top:10px;}
 .tb-menu-btn{display:none;background:none;border:none;color:var(--brand-black);font-size:17px;cursor:pointer;padding:4px 6px;margin-right:2px;flex-shrink:0;}
+.tb-menu-btn svg.icon{width:18px;height:18px;}
 .sidebar-backdrop{display:none;position:fixed;inset:0;top:52px;background:rgba(0,0,0,.4);z-index:45;}
 .sidebar-backdrop.open{display:block;}
 @media(max-width:960px){.form-grid,.ov-grid,.g5,.g4,.npc-grid,.dash-grid,.dash-sub-grid{grid-template-columns:repeat(2,1fr)}}
@@ -326,9 +330,11 @@ svg.icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;str
   .app-main{margin-left:0;}
   .wrap{padding:16px 14px 40px;}
   .page-header{flex-direction:column;align-items:stretch;}
-  .page-header>div:last-child{display:flex;gap:8px;}
+  .page-header>div:last-child{display:flex;gap:8px;flex-wrap:wrap;}
   .search-input{min-width:0;width:100%;}
-  .form-grid,.ov-grid,.npc-grid,.dash-grid,.dash-sub-grid,.checklist{grid-template-columns:1fr;}
+  .form-grid,.ov-grid,.npc-grid,.dash-grid,.dash-sub-grid,.checklist,.g4,.g5{grid-template-columns:1fr;}
+  .risk-table td{display:block;width:auto!important;}
+  .risk-table tr{display:block;margin-bottom:6px;border-radius:var(--r-md);overflow:hidden;}
   table.data-table,table.sub-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;}
   .toast-rack{left:12px;right:12px;bottom:12px;}
   .toast{min-width:0;max-width:none;width:100%;}

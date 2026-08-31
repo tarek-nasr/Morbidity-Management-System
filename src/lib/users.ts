@@ -36,13 +36,14 @@ export async function getUsersByIds(ids: string[]): Promise<Record<string, strin
   const map: Record<string, string> = {};
   if (!unique.length) return map;
   const chunkSize = 40;
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    const slice = unique.slice(i, i + chunkSize);
-    const filter = '(' + slice.map((id) => `systemuserid eq ${id}`).join(' or ') + ')';
-    const res = await SystemusersService.getAll({ select: ['systemuserid', 'fullname'], filter, top: slice.length });
-    (res.data || []).forEach((u) => {
-      map[u.systemuserid] = u.fullname || '';
-    });
-  }
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += chunkSize) chunks.push(unique.slice(i, i + chunkSize));
+  const pages = await Promise.all(
+    chunks.map((slice) => {
+      const filter = '(' + slice.map((id) => `systemuserid eq ${id}`).join(' or ') + ')';
+      return SystemusersService.getAll({ select: ['systemuserid', 'fullname'], filter, top: slice.length });
+    })
+  );
+  pages.forEach((res) => (res.data || []).forEach((u) => { map[u.systemuserid] = u.fullname || ''; }));
   return map;
 }

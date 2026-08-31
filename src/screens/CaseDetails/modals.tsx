@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ERRORTYPE, CAPA_TYPE, DECISION_OUTCOME, CAPA_STATUS } from '../../lib/optionSets';
 import { minDeadlineDate, isoDate } from '../../lib/format';
 import UserPicker from '../../components/UserPicker';
+import Icon from '../../components/Icon';
 
 function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -104,7 +105,7 @@ export function PitfallModal({
           Cancel
         </button>
         <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save Pitfall'}
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Pitfall'}
         </button>
       </div>
     </Modal>
@@ -260,7 +261,7 @@ export function CapaActionModal({
           Cancel
         </button>
         <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save Action'}
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Action'}
         </button>
       </div>
     </Modal>
@@ -328,7 +329,7 @@ export function PhysicianFeedbackModal({
           Cancel
         </button>
         <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save Feedback'}
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Feedback'}
         </button>
       </div>
     </Modal>
@@ -389,7 +390,7 @@ export function AdditionalRemarkModal({
           Cancel
         </button>
         <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save Remark'}
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Remark'}
         </button>
       </div>
     </Modal>

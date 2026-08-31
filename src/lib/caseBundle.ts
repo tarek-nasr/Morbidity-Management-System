@@ -51,18 +51,19 @@ function chunkFilter(field: string, ids: string[], chunkSize = 40): string[] {
   return chunks;
 }
 
+/** Runs every chunked filter request in parallel (rather than one round-trip at a time) so
+ * a large case list doesn't visibly stall the loading screen waiting on a serial waterfall. */
+async function fetchChunked<T>(getAll: (options: { filter: string; top: number }) => Promise<{ data?: T[] }>, filters: string[]): Promise<T[]> {
+  if (!filters.length) return [];
+  const pages = await Promise.all(filters.map((filter) => getAll({ filter, top: 5000 })));
+  return pages.flatMap((res) => res.data || []);
+}
+
 async function fetchAllByCaseIds<T>(
   getAll: (options: { filter: string; top: number }) => Promise<{ data?: T[] }>,
   caseIds: string[]
 ): Promise<T[]> {
-  const filters = chunkFilter('_morbidit_morbiditycase_value', caseIds);
-  if (!filters.length) return [];
-  const out: T[] = [];
-  for (const filter of filters) {
-    const res = await getAll({ filter, top: 5000 });
-    out.push(...(res.data || []));
-  }
-  return out;
+  return fetchChunked(getAll, chunkFilter('_morbidit_morbiditycase_value', caseIds));
 }
 
 /** Loads the case list (for Registry / Dashboard) joined to patient + first-peer-reviewer name. */
@@ -84,22 +85,32 @@ export async function loadCaseList(): Promise<{ cases: Morbidit_morbiditycases[]
   const caseIds = cases.map((c) => c.morbidit_morbiditycaseid);
   const patientIds = cases.map((c) => c._morbidit_patient_value).filter((v): v is string => !!v);
 
-  const [patients, peerRows] = await Promise.all([
+  // Patients are essential (the table shows patient name/specialty for every row) so a
+  // failure there should surface as a real error. The peer-reviewer-name annotation is a
+  // nice-to-have used only for search matching — if that join fails, degrade quietly rather
+  // than blocking the whole registry from rendering.
+  const [patients, peerReviewerNames] = await Promise.all([
     getPatientsByIds(patientIds),
-    fetchAllByCaseIds<Morbidit_peerreviews>(
-      (opts) => Morbidit_peerreviewsService.getAll({ select: ['_morbidit_morbiditycase_value', '_morbidit_firstpeerreviewer_value'], ...opts }),
-      caseIds
-    ),
+    (async () => {
+      try {
+        const peerRows = await fetchAllByCaseIds<Morbidit_peerreviews>(
+          (opts) => Morbidit_peerreviewsService.getAll({ select: ['_morbidit_morbiditycase_value', '_morbidit_firstpeerreviewer_value'], ...opts }),
+          caseIds
+        );
+        const reviewerIds = peerRows.map((p) => p._morbidit_firstpeerreviewer_value).filter((v): v is string => !!v);
+        const userNames = await getUsersByIds(reviewerIds);
+        const names: Record<string, string> = {};
+        peerRows.forEach((p) => {
+          const cid = p._morbidit_morbiditycase_value;
+          const name = p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] : '';
+          if (cid && name) names[cid] = name;
+        });
+        return names;
+      } catch {
+        return {} as Record<string, string>;
+      }
+    })(),
   ]);
-
-  const reviewerIds = peerRows.map((p) => p._morbidit_firstpeerreviewer_value).filter((v): v is string => !!v);
-  const userNames = await getUsersByIds(reviewerIds);
-  const peerReviewerNames: Record<string, string> = {};
-  peerRows.forEach((p) => {
-    const cid = p._morbidit_morbiditycase_value;
-    const name = p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] : '';
-    if (cid && name) peerReviewerNames[cid] = name;
-  });
 
   return { cases, patients, peerReviewerNames };
 }
@@ -109,12 +120,10 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
   const out: Record<string, CaseBundle> = {};
   if (!caseIds.length) return out;
 
-  const casesFilter = chunkFilter('morbidit_morbiditycaseid', caseIds);
-  const cases: Morbidit_morbiditycases[] = [];
-  for (const filter of casesFilter) {
-    const res = await Morbidit_morbiditycasesService.getAll({ filter, top: caseIds.length });
-    cases.push(...(res.data || []));
-  }
+  const cases = await fetchChunked<Morbidit_morbiditycases>(
+    (o) => Morbidit_morbiditycasesService.getAll(o),
+    chunkFilter('morbidit_morbiditycaseid', caseIds)
+  );
 
   const [attendees, scenarios, peers, appraisals, mais, capas] = await Promise.all([
     fetchAllByCaseIds<Morbidit_morbidityattendees>((o) => Morbidit_morbidityattendeesService.getAll(o), caseIds),
@@ -126,48 +135,15 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
   ]);
 
   const appraisalIds = appraisals.map((a) => a.morbidit_clinicalappraisalid);
-  const [physicianFeedback, additionalRemarks] = await Promise.all([
-    (async () => {
-      if (!appraisalIds.length) return [] as Morbidit_physicianfeedbacks[];
-      const filters = chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds);
-      const rows: Morbidit_physicianfeedbacks[] = [];
-      for (const filter of filters) {
-        const res = await Morbidit_physicianfeedbacksService.getAll({ filter, top: 5000 });
-        rows.push(...(res.data || []));
-      }
-      return rows;
-    })(),
-    (async () => {
-      if (!appraisalIds.length) return [] as Morbidit_additionalremarks[];
-      const filters = chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds);
-      const rows: Morbidit_additionalremarks[] = [];
-      for (const filter of filters) {
-        const res = await Morbidit_additionalremarksService.getAll({ filter, top: 5000 });
-        rows.push(...(res.data || []));
-      }
-      return rows;
-    })(),
-  ]);
-
   const maiIds = mais.map((m) => m.morbidit_maiscoringid);
   const capaIds = capas.map((c) => c.morbidit_capaid);
 
-  const pitfalls: Morbidit_morbiditypitfallses[] = [];
-  {
-    const filters = chunkFilter('_morbidit_maiscoring_value', maiIds);
-    for (const filter of filters) {
-      const res = await Morbidit_morbiditypitfallsesService.getAll({ filter, top: 5000 });
-      pitfalls.push(...(res.data || []));
-    }
-  }
-  const capaActions: Morbidit_capaactionses[] = [];
-  {
-    const filters = chunkFilter('_morbidit_capa_value', capaIds);
-    for (const filter of filters) {
-      const res = await Morbidit_capaactionsesService.getAll({ filter, top: 5000 });
-      capaActions.push(...(res.data || []));
-    }
-  }
+  const [physicianFeedback, additionalRemarks, pitfalls, capaActions] = await Promise.all([
+    fetchChunked<Morbidit_physicianfeedbacks>((o) => Morbidit_physicianfeedbacksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
+    fetchChunked<Morbidit_additionalremarks>((o) => Morbidit_additionalremarksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
+    fetchChunked<Morbidit_morbiditypitfallses>((o) => Morbidit_morbiditypitfallsesService.getAll(o), chunkFilter('_morbidit_maiscoring_value', maiIds)),
+    fetchChunked<Morbidit_capaactionses>((o) => Morbidit_capaactionsesService.getAll(o), chunkFilter('_morbidit_capa_value', capaIds)),
+  ]);
 
   const patientIds = cases.map((c) => c._morbidit_patient_value).filter((v): v is string => !!v);
   const userIds = [

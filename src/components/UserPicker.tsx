@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { searchUsers, type UserLite } from '../lib/users';
+import Icon from './Icon';
 
 interface UserPickerProps {
   label: string;
@@ -66,7 +67,7 @@ export default function UserPicker({ label, required, value, valueName, onChange
         {label} {required ? <span className="nr-required">*</span> : null}
       </label>
       <div className="us-input-row" style={hasSelection ? { display: 'none' } : undefined}>
-        <i className="fa fa-magnifying-glass us-icon" />
+        <Icon name="search" className="us-icon" />
         <input
           className="us-input"
           type="text"
@@ -96,7 +97,7 @@ export default function UserPicker({ label, required, value, valueName, onChange
       <div className={'us-badge' + (hasSelection ? ' visible' : '')}>
         {hasSelection ? (
           <>
-            <i className="fa fa-user" />
+            <Icon name="user" />
             <span>{selectedName}</span>
             <button type="button" className="us-badge-clear" title="Remove" onClick={clear}>
               ×

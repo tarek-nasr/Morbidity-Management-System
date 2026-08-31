@@ -30,6 +30,7 @@ import {
   TRIGGER_LABEL,
 } from '../../lib/optionSets';
 import UserPicker from '../../components/UserPicker';
+import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
 import { CapaActionModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { exportCaseReport } from './pdfExport';
@@ -73,7 +74,7 @@ function SaveBar({ dirty, saving, feedback, error, onSave }: { dirty: boolean; s
     <div className="panel-save-bar">
       <span className={'save-feedback' + (error ? ' error' : feedback ? ' saved' : '')}>{feedback}</span>
       <button className="btn btn-primary" disabled={!dirty || saving} onClick={onSave}>
-        <i className={'fa ' + (saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk')} /> {saving ? 'Saving…' : 'Save Changes'}
+        <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Changes'}
       </button>
     </div>
   );
@@ -229,7 +230,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         <div className="ch-row">
           <span className="ch-id">{c?.morbidit_name || '—'}</span>
           <button className="btn btn-outline btn-sm ch-export-btn" onClick={handleExport} disabled={exporting}>
-            <i className={'fa ' + (exporting ? 'fa-spinner fa-spin' : 'fa-file-pdf')} /> Export Report
+            <Icon name={exporting ? 'spinner' : 'pdf'} spin={exporting} /> {exporting ? 'Generating…' : 'Export Report'}
           </button>
         </div>
         <div className="ch-meta">{meta || '—'}</div>
@@ -297,11 +298,11 @@ function OverviewPanel({ state }: { state: CaseState }) {
   const soi = state.mai?.morbidit_totalsoiscore;
   const meetingTxt = state.attendee?.morbidit_schedulemeeting ? fmtDateTime(state.attendee.morbidit_schedulemeeting) : 'Pending';
   const peerName = state.peerReviewerName || (state.peer ? 'Assigned' : 'Not yet assigned');
-  function card(icon: string, label: string, val: string | number, dim?: boolean) {
+  function card(icon: IconName, label: string, val: string | number, dim?: boolean) {
     return (
       <div className="ov-card">
         <div className="ov-lbl">
-          <i className={'fa ' + icon + ' ov-fa-icon'} />
+          <Icon name={icon} className="icon-inline" />
           {label}
         </div>
         <div className={'ov-val' + (dim ? ' dim' : '')}>{val}</div>
@@ -311,12 +312,12 @@ function OverviewPanel({ state }: { state: CaseState }) {
   return (
     <div className="panel active">
       <div className="ov-grid">
-        {card('fa-user-md', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
-        {card('fa-eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
-        {card('fa-calendar-check', 'Meeting Scheduled', meetingTxt, !state.attendee?.morbidit_schedulemeeting)}
-        {card('fa-exclamation-triangle', 'Severity', sev || 'Pending classification', !sev)}
-        {card('fa-chart-line', 'SOI Score', soi != null ? soi : 'Pending', soi == null)}
-        {card('fa-clock', 'Case Submitted', state.caseRec?.createdon ? fmtDateTime(state.caseRec.createdon) : '—', false)}
+        {card('doctor', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
+        {card('eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
+        {card('calendarCheck', 'Meeting Scheduled', meetingTxt, !state.attendee?.morbidit_schedulemeeting)}
+        {card('alertTriangle', 'Severity', sev || 'Pending classification', !sev)}
+        {card('chart', 'SOI Score', soi != null ? soi : 'Pending', soi == null)}
+        {card('clock', 'Case Submitted', state.caseRec?.createdon ? fmtDateTime(state.caseRec.createdon) : '—', false)}
       </div>
     </div>
   );
@@ -956,6 +957,49 @@ function PeerPanel({
 }
 
 // ============================ CLINICAL APPRAISAL ============================
+interface PfbRow {
+  localId: string;
+  id?: string;
+  physicianName: string;
+  specialty: string;
+  feedback: string;
+  dirty: boolean;
+}
+interface ArRow {
+  localId: string;
+  id?: string;
+  userId: string;
+  userName: string;
+  feedback: string;
+  dirty: boolean;
+}
+
+function toPfbRow(r: CaseState['physicianFeedback'][number]): PfbRow {
+  return {
+    localId: r.morbidit_physicianfeedbackid,
+    id: r.morbidit_physicianfeedbackid,
+    physicianName: r.morbidit_physicianname || '',
+    specialty: r.morbidit_specialty || '',
+    feedback: r.morbidit_treatingphysicianfeedback || '',
+    dirty: false,
+  };
+}
+function toArRow(r: CaseState['additionalRemarks'][number]): ArRow {
+  return {
+    localId: r.morbidit_additionalremarkid,
+    id: r.morbidit_additionalremarkid,
+    userId: r._morbidit_username_value || '',
+    userName: r.userName || '',
+    feedback: r.morbidit_userfeedback || '',
+    dirty: false,
+  };
+}
+let localRowSeq = 0;
+function nextLocalId(): string {
+  localRowSeq += 1;
+  return `local-${Date.now()}-${localRowSeq}`;
+}
+
 function AppraisalPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
   const { toast } = useToast();
   const ap = state.appraisal;
@@ -966,6 +1010,14 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+
+  // Physician Feedback / Additional Remark rows are staged locally and only written to
+  // Dataverse when "Save Changes" is clicked — matching the rest of this tab instead of
+  // persisting each row the instant its modal closes.
+  const [pfbItems, setPfbItems] = useState<PfbRow[]>(state.physicianFeedback.map(toPfbRow));
+  const [pfbDeletedIds, setPfbDeletedIds] = useState<string[]>([]);
+  const [arItems, setArItems] = useState<ArRow[]>(state.additionalRemarks.map(toArRow));
+  const [arDeletedIds, setArDeletedIds] = useState<string[]>([]);
 
   const [pfbModalOpen, setPfbModalOpen] = useState(false);
   const [pfbEditing, setPfbEditing] = useState<PhysicianFeedbackPayload | null>(null);
@@ -979,12 +1031,58 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     setDirty(false);
   }, [ap]);
 
+  useEffect(() => {
+    setPfbItems(state.physicianFeedback.map(toPfbRow));
+    setPfbDeletedIds([]);
+  }, [state.physicianFeedback]);
+
+  useEffect(() => {
+    setArItems(state.additionalRemarks.map(toArRow));
+    setArDeletedIds([]);
+  }, [state.additionalRemarks]);
+
   async function ensureAppraisalId(): Promise<string> {
     if (ap?.morbidit_clinicalappraisalid) return ap.morbidit_clinicalappraisalid;
     const res = await Morbidit_clinicalappraisalsService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${state.caseId})`, statecode: 0 } as never);
-    const id = res.data?.morbidit_clinicalappraisalid || '';
-    setState((s) => (s ? { ...s, appraisal: { ...(s.appraisal || {}), morbidit_clinicalappraisalid: id } as Morbidit_clinicalappraisals } : s));
-    return id;
+    return res.data?.morbidit_clinicalappraisalid || '';
+  }
+
+  async function stagePhysicianFeedback(payload: PhysicianFeedbackPayload) {
+    setPfbItems((items) => {
+      const key = payload.id;
+      if (key && items.some((it) => (it.id ?? it.localId) === key)) {
+        return items.map((it) =>
+          (it.id ?? it.localId) === key ? { ...it, physicianName: payload.physicianName, specialty: payload.specialty, feedback: payload.feedback, dirty: true } : it
+        );
+      }
+      return [...items, { localId: nextLocalId(), physicianName: payload.physicianName, specialty: payload.specialty, feedback: payload.feedback, dirty: true }];
+    });
+    setPfbModalOpen(false);
+    setDirty(true);
+  }
+  function removePhysicianFeedback(row: PfbRow) {
+    if (!confirm('Remove this physician feedback entry?')) return;
+    if (row.id) setPfbDeletedIds((ids) => [...ids, row.id!]);
+    setPfbItems((items) => items.filter((it) => it.localId !== row.localId));
+    setDirty(true);
+  }
+
+  async function stageAdditionalRemark(payload: AdditionalRemarkPayload) {
+    setArItems((items) => {
+      const key = payload.id;
+      if (key && items.some((it) => (it.id ?? it.localId) === key)) {
+        return items.map((it) => ((it.id ?? it.localId) === key ? { ...it, userId: payload.userId, userName: payload.userName, feedback: payload.feedback, dirty: true } : it));
+      }
+      return [...items, { localId: nextLocalId(), userId: payload.userId, userName: payload.userName, feedback: payload.feedback, dirty: true }];
+    });
+    setArModalOpen(false);
+    setDirty(true);
+  }
+  function removeAdditionalRemark(row: ArRow) {
+    if (!confirm('Remove this remark?')) return;
+    if (row.id) setArDeletedIds((ids) => [...ids, row.id!]);
+    setArItems((items) => items.filter((it) => it.localId !== row.localId));
+    setDirty(true);
   }
 
   async function save() {
@@ -992,6 +1090,10 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     if (!lit.trim()) missing.push('Literature Review of Published Evidence');
     if (indicator === '') missing.push('Indicator Status');
     if (!justification.trim()) missing.push('Justification / Context');
+    const pfbMissing = pfbItems.some((r) => !r.physicianName.trim() || !r.specialty.trim() || !r.feedback.trim());
+    if (pfbMissing) missing.push('Physician Feedback: all fields on every row');
+    const arMissing = arItems.some((r) => !r.userId || !r.feedback.trim());
+    if (arMissing) missing.push('Additional Remark: user and feedback on every row');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       setFeedback(`Required: ${missing.join('; ')}`);
@@ -1000,14 +1102,71 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     }
     setSaving(true);
     try {
-      const data = {
+      const apData = {
         morbidit_literaturereviewofpublishedevidence: lit.trim(),
         morbidit_indicatorstatus: parseInt(indicator, 10),
         morbidit_justificationcontext: justification.trim(),
       };
-      const id = await ensureAppraisalId();
-      await Morbidit_clinicalappraisalsService.update(id, data as never);
-      setState((s) => (s ? { ...s, appraisal: { ...(s.appraisal || {}), ...data, morbidit_clinicalappraisalid: id } as Morbidit_clinicalappraisals } : s));
+      const appraisalId = await ensureAppraisalId();
+      await Morbidit_clinicalappraisalsService.update(appraisalId, apData as never);
+
+      const originalPfbById = new Map(state.physicianFeedback.map((r) => [r.morbidit_physicianfeedbackid, r]));
+      const finalPfb: CaseState['physicianFeedback'] = [];
+      for (const row of pfbItems) {
+        if (row.id && !row.dirty) {
+          const original = originalPfbById.get(row.id);
+          if (original) finalPfb.push(original);
+          continue;
+        }
+        const data = { morbidit_physicianname: row.physicianName, morbidit_specialty: row.specialty, morbidit_treatingphysicianfeedback: row.feedback };
+        if (row.id) {
+          await Morbidit_physicianfeedbacksService.update(row.id, data as never);
+          finalPfb.push({ ...data, morbidit_physicianfeedbackid: row.id } as CaseState['physicianFeedback'][number]);
+        } else {
+          const res = await Morbidit_physicianfeedbacksService.create({ 'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${appraisalId})`, statecode: 0, ...data } as never);
+          finalPfb.push({ ...data, morbidit_physicianfeedbackid: res.data?.morbidit_physicianfeedbackid || '' } as CaseState['physicianFeedback'][number]);
+        }
+      }
+      for (const id of pfbDeletedIds) {
+        await Morbidit_physicianfeedbacksService.delete(id);
+      }
+
+      const originalArById = new Map(state.additionalRemarks.map((r) => [r.morbidit_additionalremarkid, r]));
+      const finalAr: CaseState['additionalRemarks'] = [];
+      for (const row of arItems) {
+        if (row.id && !row.dirty) {
+          const original = originalArById.get(row.id);
+          if (original) finalAr.push(original);
+          continue;
+        }
+        const data = { morbidit_userfeedback: row.feedback };
+        if (row.id) {
+          await Morbidit_additionalremarksService.update(row.id, { ...data, 'morbidit_UserName@odata.bind': `/systemusers(${row.userId})` } as never);
+          finalAr.push({ ...data, morbidit_additionalremarkid: row.id, userName: row.userName, _morbidit_username_value: row.userId } as CaseState['additionalRemarks'][number]);
+        } else {
+          const res = await Morbidit_additionalremarksService.create({
+            'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${appraisalId})`,
+            'morbidit_UserName@odata.bind': `/systemusers(${row.userId})`,
+            statecode: 0,
+            ...data,
+          } as never);
+          finalAr.push({ ...data, morbidit_additionalremarkid: res.data?.morbidit_additionalremarkid || '', userName: row.userName, _morbidit_username_value: row.userId } as CaseState['additionalRemarks'][number]);
+        }
+      }
+      for (const id of arDeletedIds) {
+        await Morbidit_additionalremarksService.delete(id);
+      }
+
+      setState((s) =>
+        s
+          ? {
+              ...s,
+              appraisal: { ...(s.appraisal || {}), ...apData, morbidit_clinicalappraisalid: appraisalId } as Morbidit_clinicalappraisals,
+              physicianFeedback: finalPfb,
+              additionalRemarks: finalAr,
+            }
+          : s
+      );
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -1018,77 +1177,6 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function savePhysicianFeedback(payload: PhysicianFeedbackPayload) {
-    try {
-      const data = { morbidit_physicianname: payload.physicianName, morbidit_specialty: payload.specialty, morbidit_treatingphysicianfeedback: payload.feedback };
-      if (payload.id) {
-        await Morbidit_physicianfeedbacksService.update(payload.id, data as never);
-        setState((s) => (s ? { ...s, physicianFeedback: s.physicianFeedback.map((r) => (r.morbidit_physicianfeedbackid === payload.id ? { ...r, ...data } : r)) } : s));
-      } else {
-        const id = await ensureAppraisalId();
-        const res = await Morbidit_physicianfeedbacksService.create({ 'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${id})`, statecode: 0, ...data } as never);
-        setState((s) => (s ? { ...s, physicianFeedback: [...s.physicianFeedback, { ...data, morbidit_physicianfeedbackid: res.data?.morbidit_physicianfeedbackid || '' } as typeof s.physicianFeedback[number]] } : s));
-      }
-      setPfbModalOpen(false);
-      toast('Physician feedback saved', '', 'success');
-    } catch (e) {
-      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
-    }
-  }
-  async function deletePhysicianFeedback(id: string) {
-    if (!confirm('Delete this physician feedback entry?')) return;
-    try {
-      await Morbidit_physicianfeedbacksService.delete(id);
-      setState((s) => (s ? { ...s, physicianFeedback: s.physicianFeedback.filter((r) => r.morbidit_physicianfeedbackid !== id) } : s));
-      toast('Deleted', '', 'success');
-    } catch (e) {
-      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
-    }
-  }
-
-  async function saveAdditionalRemark(payload: AdditionalRemarkPayload) {
-    try {
-      const data = { morbidit_userfeedback: payload.feedback };
-      if (payload.id) {
-        await Morbidit_additionalremarksService.update(payload.id, data as never);
-        setState((s) => (s ? { ...s, additionalRemarks: s.additionalRemarks.map((r) => (r.morbidit_additionalremarkid === payload.id ? { ...r, ...data } : r)) } : s));
-      } else {
-        const id = await ensureAppraisalId();
-        const res = await Morbidit_additionalremarksService.create({
-          'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${id})`,
-          'morbidit_UserName@odata.bind': `/systemusers(${payload.userId})`,
-          statecode: 0,
-          ...data,
-        } as never);
-        setState((s) =>
-          s
-            ? {
-                ...s,
-                additionalRemarks: [
-                  ...s.additionalRemarks,
-                  { ...data, morbidit_additionalremarkid: res.data?.morbidit_additionalremarkid || '', userName: payload.userName, _morbidit_username_value: payload.userId } as typeof s.additionalRemarks[number],
-                ],
-              }
-            : s
-        );
-      }
-      setArModalOpen(false);
-      toast('Additional remark saved', '', 'success');
-    } catch (e) {
-      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
-    }
-  }
-  async function deleteAdditionalRemark(id: string) {
-    if (!confirm('Delete this remark?')) return;
-    try {
-      await Morbidit_additionalremarksService.delete(id);
-      setState((s) => (s ? { ...s, additionalRemarks: s.additionalRemarks.filter((r) => r.morbidit_additionalremarkid !== id) } : s));
-      toast('Deleted', '', 'success');
-    } catch (e) {
-      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
     }
   }
 
@@ -1147,7 +1235,6 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
             }}
           />
         </div>
-        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
       </div>
 
       <div className="bento">
@@ -1177,7 +1264,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
             </tr>
           </thead>
           <tbody>
-            {state.physicianFeedback.length === 0 ? (
+            {pfbItems.length === 0 ? (
               <tr>
                 <td colSpan={4}>
                   <div className="empty">
@@ -1186,23 +1273,26 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
                 </td>
               </tr>
             ) : (
-              state.physicianFeedback.map((r) => (
-                <tr key={r.morbidit_physicianfeedbackid}>
-                  <td>{r.morbidit_physicianname || '—'}</td>
-                  <td>{r.morbidit_specialty || '—'}</td>
-                  <td>{r.morbidit_treatingphysicianfeedback || '—'}</td>
+              pfbItems.map((r) => (
+                <tr key={r.localId}>
+                  <td>
+                    {r.physicianName || '—'}
+                    {r.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
+                  </td>
+                  <td>{r.specialty || '—'}</td>
+                  <td>{r.feedback || '—'}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <button
                       className="icon-btn"
                       onClick={() => {
-                        setPfbEditing({ id: r.morbidit_physicianfeedbackid, physicianName: r.morbidit_physicianname || '', specialty: r.morbidit_specialty || '', feedback: r.morbidit_treatingphysicianfeedback || '' });
+                        setPfbEditing({ id: r.id ?? r.localId, physicianName: r.physicianName, specialty: r.specialty, feedback: r.feedback });
                         setPfbModalOpen(true);
                       }}
                     >
-                      <i className="fa fa-pen" />
+                      <Icon name="edit" />
                     </button>{' '}
-                    <button className="icon-btn del" onClick={() => deletePhysicianFeedback(r.morbidit_physicianfeedbackid)}>
-                      <i className="fa fa-trash" />
+                    <button className="icon-btn del" onClick={() => removePhysicianFeedback(r)}>
+                      <Icon name="trash" />
                     </button>
                   </td>
                 </tr>
@@ -1238,7 +1328,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
             </tr>
           </thead>
           <tbody>
-            {state.additionalRemarks.length === 0 ? (
+            {arItems.length === 0 ? (
               <tr>
                 <td colSpan={3}>
                   <div className="empty">
@@ -1247,22 +1337,25 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
                 </td>
               </tr>
             ) : (
-              state.additionalRemarks.map((r) => (
-                <tr key={r.morbidit_additionalremarkid}>
-                  <td>{r.userName || '—'}</td>
-                  <td>{r.morbidit_userfeedback || '—'}</td>
+              arItems.map((r) => (
+                <tr key={r.localId}>
+                  <td>
+                    {r.userName || '—'}
+                    {r.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
+                  </td>
+                  <td>{r.feedback || '—'}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <button
                       className="icon-btn"
                       onClick={() => {
-                        setArEditing({ id: r.morbidit_additionalremarkid, userId: r._morbidit_username_value || '', userName: r.userName || '', feedback: r.morbidit_userfeedback || '' });
+                        setArEditing({ id: r.id ?? r.localId, userId: r.userId, userName: r.userName, feedback: r.feedback });
                         setArModalOpen(true);
                       }}
                     >
-                      <i className="fa fa-pen" />
+                      <Icon name="edit" />
                     </button>{' '}
-                    <button className="icon-btn del" onClick={() => deleteAdditionalRemark(r.morbidit_additionalremarkid)}>
-                      <i className="fa fa-trash" />
+                    <button className="icon-btn del" onClick={() => removeAdditionalRemark(r)}>
+                      <Icon name="trash" />
                     </button>
                   </td>
                 </tr>
@@ -1272,13 +1365,48 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
         </table>
       </div>
 
-      <PhysicianFeedbackModal open={pfbModalOpen} initial={pfbEditing} onCancel={() => setPfbModalOpen(false)} onSave={savePhysicianFeedback} />
-      <AdditionalRemarkModal open={arModalOpen} initial={arEditing} onCancel={() => setArModalOpen(false)} onSave={saveAdditionalRemark} />
+      <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+
+      <PhysicianFeedbackModal open={pfbModalOpen} initial={pfbEditing} onCancel={() => setPfbModalOpen(false)} onSave={stagePhysicianFeedback} />
+      <AdditionalRemarkModal open={arModalOpen} initial={arEditing} onCancel={() => setArModalOpen(false)} onSave={stageAdditionalRemark} />
     </div>
   );
 }
 
 // ============================ CAPA ============================
+interface CapaRow {
+  localId: string;
+  id?: string;
+  type: number;
+  decisionOutcome: number;
+  action: string;
+  pitfall: number;
+  ownerId: string;
+  ownerName: string;
+  managerId: string;
+  managerName: string;
+  deadline: string;
+  status: number;
+  dirty: boolean;
+}
+function toCapaRow(a: CaseState['capaActions'][number]): CapaRow {
+  return {
+    localId: a.morbidit_capaactionsid,
+    id: a.morbidit_capaactionsid,
+    type: a.morbidit_capaactiontype ?? 415920000,
+    decisionOutcome: a.morbidit_decisionoutcome ?? 415920000,
+    action: a.morbidit_action || '',
+    pitfall: a.morbidit_linkedpitfall ?? 415920000,
+    ownerId: a._morbidit_taskowner_value || '',
+    ownerName: a.ownerName || '',
+    managerId: a._morbidit_directtaskownermanger_value || '',
+    managerName: a.managerName || '',
+    deadline: a.morbidit_deadline || '',
+    status: a.morbidit_capaactionstatus ?? 415920000,
+    dirty: false,
+  };
+}
+
 function CapaPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
   const { toast } = useToast();
   const cp = state.capa;
@@ -1290,26 +1418,130 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<CapaActionPayload> | null>(null);
 
+  // CAPA Actions are staged locally and only written to Dataverse when "Save Changes" is
+  // clicked, same as the Committee Decisions field above them.
+  const [capaItems, setCapaItems] = useState<CapaRow[]>(state.capaActions.map(toCapaRow));
+  const [capaDeletedIds, setCapaDeletedIds] = useState<string[]>([]);
+
   useEffect(() => {
     setDecisions(cp?.morbidit_committeedecisionsagreedactions || '');
     setDirty(false);
   }, [cp]);
 
+  useEffect(() => {
+    setCapaItems(state.capaActions.map(toCapaRow));
+    setCapaDeletedIds([]);
+  }, [state.capaActions]);
+
   async function ensureCapaId(): Promise<string> {
     if (cp?.morbidit_capaid) return cp.morbidit_capaid;
     const res = await Morbidit_capasService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${state.caseId})`, statecode: 0 } as never);
-    const id = res.data?.morbidit_capaid || '';
-    setState((s) => (s ? { ...s, capa: { ...(s.capa || {}), morbidit_capaid: id } as Morbidit_capas } : s));
-    return id;
+    return res.data?.morbidit_capaid || '';
+  }
+
+  async function stageCapaAction(payload: CapaActionPayload) {
+    setCapaItems((items) => {
+      const key = payload.id;
+      if (key && items.some((it) => (it.id ?? it.localId) === key)) {
+        return items.map((it) =>
+          (it.id ?? it.localId) === key
+            ? {
+                ...it,
+                type: payload.type,
+                decisionOutcome: payload.decisionOutcome,
+                action: payload.action,
+                pitfall: payload.pitfall,
+                ownerId: payload.ownerId,
+                ownerName: payload.ownerName,
+                managerId: payload.managerId,
+                managerName: payload.managerName,
+                deadline: payload.deadline,
+                status: payload.status,
+                dirty: true,
+              }
+            : it
+        );
+      }
+      return [
+        ...items,
+        {
+          localId: nextLocalId(),
+          type: payload.type,
+          decisionOutcome: payload.decisionOutcome,
+          action: payload.action,
+          pitfall: payload.pitfall,
+          ownerId: payload.ownerId,
+          ownerName: payload.ownerName,
+          managerId: payload.managerId,
+          managerName: payload.managerName,
+          deadline: payload.deadline,
+          status: payload.status,
+          dirty: true,
+        },
+      ];
+    });
+    setModalOpen(false);
+    setDirty(true);
+  }
+  function removeCapaAction(row: CapaRow) {
+    if (!confirm('Remove this CAPA action?')) return;
+    if (row.id) setCapaDeletedIds((ids) => [...ids, row.id!]);
+    setCapaItems((items) => items.filter((it) => it.localId !== row.localId));
+    setDirty(true);
   }
 
   async function save() {
+    const capaMissing = capaItems.some((r) => !r.action.trim() || !r.ownerId || !r.managerId || !r.deadline);
+    if (capaMissing) {
+      toast('Required fields missing', 'Please complete: CAPA Actions — action, owner, manager, and deadline on every row.', 'alert');
+      setFeedback('Required: CAPA Actions — action, owner, manager, and deadline on every row');
+      setError(true);
+      return;
+    }
     setSaving(true);
     try {
       const data = { morbidit_committeedecisionsagreedactions: decisions.trim() || null };
       const id = await ensureCapaId();
       await Morbidit_capasService.update(id, data as never);
-      setState((s) => (s ? { ...s, capa: { ...(s.capa || {}), ...data, morbidit_capaid: id } as Morbidit_capas } : s));
+
+      const originalById = new Map(state.capaActions.map((a) => [a.morbidit_capaactionsid, a]));
+      const finalActions: CaseState['capaActions'] = [];
+      for (const row of capaItems) {
+        if (row.id && !row.dirty) {
+          const original = originalById.get(row.id);
+          if (original) finalActions.push(original);
+          continue;
+        }
+        const actionData: Record<string, unknown> = {
+          morbidit_capaactiontype: row.type,
+          morbidit_decisionoutcome: row.decisionOutcome,
+          morbidit_action: row.action,
+          morbidit_linkedpitfall: row.pitfall,
+          morbidit_capaactionstatus: row.status,
+          morbidit_deadline: new Date(row.deadline).toISOString(),
+          'morbidit_TaskOwner@odata.bind': `/systemusers(${row.ownerId})`,
+          'morbidit_DirectTaskOwnerManger@odata.bind': `/systemusers(${row.managerId})`,
+        };
+        if (row.id) {
+          await Morbidit_capaactionsesService.update(row.id, actionData as never);
+          finalActions.push({ ...actionData, morbidit_capaactionsid: row.id, ownerName: row.ownerName, managerName: row.managerName } as CaseState['capaActions'][number]);
+        } else {
+          actionData['morbidit_CAPA@odata.bind'] = `/morbidit_capas(${id})`;
+          actionData.statecode = 0;
+          const res = await Morbidit_capaactionsesService.create(actionData as never);
+          finalActions.push({
+            ...actionData,
+            morbidit_capaactionsid: res.data?.morbidit_capaactionsid || '',
+            ownerName: row.ownerName,
+            managerName: row.managerName,
+          } as CaseState['capaActions'][number]);
+        }
+      }
+      for (const delId of capaDeletedIds) {
+        await Morbidit_capaactionsesService.delete(delId);
+      }
+
+      setState((s) => (s ? { ...s, capa: { ...(s.capa || {}), ...data, morbidit_capaid: id } as Morbidit_capas, capaActions: finalActions } : s));
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -1320,66 +1552,6 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function saveCapaAction(payload: CapaActionPayload) {
-    try {
-      const data: Record<string, unknown> = {
-        morbidit_capaactiontype: payload.type,
-        morbidit_decisionoutcome: payload.decisionOutcome,
-        morbidit_action: payload.action,
-        morbidit_linkedpitfall: payload.pitfall,
-        morbidit_capaactionstatus: payload.status,
-        morbidit_deadline: new Date(payload.deadline).toISOString(),
-      };
-      if (payload.id) {
-        data['morbidit_TaskOwner@odata.bind'] = `/systemusers(${payload.ownerId})`;
-        data['morbidit_DirectTaskOwnerManger@odata.bind'] = `/systemusers(${payload.managerId})`;
-        await Morbidit_capaactionsesService.update(payload.id, data as never);
-        setState((s) =>
-          s
-            ? {
-                ...s,
-                capaActions: s.capaActions.map((a) =>
-                  a.morbidit_capaactionsid === payload.id ? { ...a, ...data, ownerName: payload.ownerName, managerName: payload.managerName } : a
-                ),
-              }
-            : s
-        );
-      } else {
-        const id = await ensureCapaId();
-        data['morbidit_CAPA@odata.bind'] = `/morbidit_capas(${id})`;
-        data['morbidit_TaskOwner@odata.bind'] = `/systemusers(${payload.ownerId})`;
-        data['morbidit_DirectTaskOwnerManger@odata.bind'] = `/systemusers(${payload.managerId})`;
-        (data as Record<string, unknown>).statecode = 0;
-        const res = await Morbidit_capaactionsesService.create(data as never);
-        setState((s) =>
-          s
-            ? {
-                ...s,
-                capaActions: [
-                  ...s.capaActions,
-                  { ...data, morbidit_capaactionsid: res.data?.morbidit_capaactionsid || '', ownerName: payload.ownerName, managerName: payload.managerName } as typeof s.capaActions[number],
-                ],
-              }
-            : s
-        );
-      }
-      setModalOpen(false);
-      toast('CAPA action saved', '', 'success');
-    } catch (e) {
-      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
-    }
-  }
-  async function deleteCapaAction(id: string) {
-    if (!confirm('Delete this CAPA action?')) return;
-    try {
-      await Morbidit_capaactionsesService.delete(id);
-      setState((s) => (s ? { ...s, capaActions: s.capaActions.filter((a) => a.morbidit_capaactionsid !== id) } : s));
-      toast('Deleted', '', 'success');
-    } catch (e) {
-      toast('Delete failed', e instanceof Error ? e.message : String(e), 'alert');
     }
   }
 
@@ -1402,7 +1574,6 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
             }}
           />
         </div>
-        <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
       </div>
 
       <div className="bento">
@@ -1435,7 +1606,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
             </tr>
           </thead>
           <tbody>
-            {state.capaActions.length === 0 ? (
+            {capaItems.length === 0 ? (
               <tr>
                 <td colSpan={7}>
                   <div className="empty">
@@ -1444,20 +1615,23 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                 </td>
               </tr>
             ) : (
-              state.capaActions.map((a) => {
-                const type = CAPA_TYPE.find((x) => x[0] === Number(a.morbidit_capaactiontype))?.[1] || '—';
-                const status = CAPA_STATUS.find((x) => x[0] === Number(a.morbidit_capaactionstatus))?.[1] || '—';
-                const pitLabel = ERRORTYPE.find((x) => x[0] === Number(a.morbidit_linkedpitfall))?.[1]?.split(' (')[0] || '—';
-                const statusCls = Number(a.morbidit_capaactionstatus) === 415920002 || Number(a.morbidit_capaactionstatus) === 415920004 ? 'b-green' : Number(a.morbidit_capaactionstatus) === 415920001 ? 'b-amber' : Number(a.morbidit_capaactionstatus) === 415920003 ? 'b-info' : 'b-gold';
+              capaItems.map((a) => {
+                const type = CAPA_TYPE.find((x) => x[0] === a.type)?.[1] || '—';
+                const status = CAPA_STATUS.find((x) => x[0] === a.status)?.[1] || '—';
+                const pitLabel = ERRORTYPE.find((x) => x[0] === a.pitfall)?.[1]?.split(' (')[0] || '—';
+                const statusCls = a.status === 415920002 || a.status === 415920004 ? 'b-green' : a.status === 415920001 ? 'b-amber' : a.status === 415920003 ? 'b-info' : 'b-gold';
                 return (
-                  <tr key={a.morbidit_capaactionsid}>
+                  <tr key={a.localId}>
                     <td>
-                      <span className={'badge ' + (Number(a.morbidit_capaactiontype) === 415920000 ? 'b-gold' : 'b-green')}>{type}</span>
+                      <span className={'badge ' + (a.type === 415920000 ? 'b-gold' : 'b-green')}>{type}</span>
                     </td>
-                    <td>{a.morbidit_action || '—'}</td>
+                    <td>
+                      {a.action || '—'}
+                      {a.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
+                    </td>
                     <td>{pitLabel}</td>
                     <td>{a.ownerName || '—'}</td>
-                    <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{a.morbidit_deadline ? fmtDate(a.morbidit_deadline) : '—'}</td>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{a.deadline ? fmtDate(a.deadline) : '—'}</td>
                     <td>
                       <span className={'badge ' + statusCls}>{status}</span>
                     </td>
@@ -1466,25 +1640,25 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                         className="icon-btn"
                         onClick={() => {
                           setEditing({
-                            id: a.morbidit_capaactionsid,
-                            type: a.morbidit_capaactiontype,
-                            decisionOutcome: a.morbidit_decisionoutcome,
-                            action: a.morbidit_action || '',
-                            pitfall: a.morbidit_linkedpitfall,
-                            ownerId: a._morbidit_taskowner_value || '',
-                            ownerName: a.ownerName || '',
-                            managerId: a._morbidit_directtaskownermanger_value || '',
-                            managerName: a.managerName || '',
-                            deadline: a.morbidit_deadline || '',
-                            status: a.morbidit_capaactionstatus,
+                            id: a.id ?? a.localId,
+                            type: a.type,
+                            decisionOutcome: a.decisionOutcome,
+                            action: a.action,
+                            pitfall: a.pitfall,
+                            ownerId: a.ownerId,
+                            ownerName: a.ownerName,
+                            managerId: a.managerId,
+                            managerName: a.managerName,
+                            deadline: a.deadline,
+                            status: a.status,
                           });
                           setModalOpen(true);
                         }}
                       >
-                        <i className="fa fa-pen" />
+                        <Icon name="edit" />
                       </button>{' '}
-                      <button className="icon-btn del" onClick={() => deleteCapaAction(a.morbidit_capaactionsid)}>
-                        <i className="fa fa-trash" />
+                      <button className="icon-btn del" onClick={() => removeCapaAction(a)}>
+                        <Icon name="trash" />
                       </button>
                     </td>
                   </tr>
@@ -1495,7 +1669,9 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
         </table>
       </div>
 
-      <CapaActionModal open={modalOpen} initial={editing} onCancel={() => setModalOpen(false)} onSave={saveCapaAction} />
+      <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
+
+      <CapaActionModal open={modalOpen} initial={editing} onCancel={() => setModalOpen(false)} onSave={stageCapaAction} />
     </div>
   );
 }

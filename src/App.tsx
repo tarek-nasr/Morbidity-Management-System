@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getContext } from '@microsoft/power-apps/app';
 import './App.css';
 import { ToastProvider } from './lib/toast';
+import Icon from './components/Icon';
 import type { NavParams, ViewName } from './types';
 import Dashboard from './screens/Dashboard';
 import Registry from './screens/Registry';
@@ -41,7 +42,7 @@ function AppShell() {
       <div className="topbar">
         <div className="tb-left">
           <button className="tb-menu-btn" onClick={() => setSidebarOpen((o) => !o)} aria-label="Menu">
-            <i className="fa fa-bars" />
+            <Icon name="menu" />
           </button>
           <div className="tb-logo">
             <svg className="icon" viewBox="0 0 24 24">

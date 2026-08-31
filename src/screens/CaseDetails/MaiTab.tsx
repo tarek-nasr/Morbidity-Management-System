@@ -7,6 +7,7 @@ import { computeMAI } from '../../lib/maiEngine';
 import { SEVERITY_META, PILLAR4, PHYS_LABELS, PRIOR_LABELS, COMO_LABELS, ERRORTYPE } from '../../lib/optionSets';
 import { useToast } from '../../lib/useToast';
 import { PitfallModal, type PitfallPayload } from './modals';
+import Icon from '../../components/Icon';
 
 interface Props {
   caseId: string;
@@ -136,7 +137,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
       <div className="bento">
         <div className="bento-head">
           <div className="bento-title">
-            <i className="fa fa-chart-simple" style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+            <Icon name="gauge" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
             Severity of Morbidity (S)
           </div>
           <span className={'save-status ' + saveStatus}>
@@ -156,7 +157,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
 
       <div className="bento">
         <div className="bento-title">
-          <i className="fa fa-stethoscope" style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+          <Icon name="stethoscope" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
           Severity of Illness (SOI)
         </div>
         {(
@@ -249,10 +250,10 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
                     <td style={{ textAlign: 'right', fontFamily: 'var(--mono)', fontWeight: 700 }}>{p.score ?? '—'}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button className="icon-btn" onClick={() => openEdit(p)}>
-                        <i className="fa fa-pen" />
+                        <Icon name="edit" />
                       </button>{' '}
                       <button className="icon-btn del" onClick={() => deletePitfall(p.morbidit_morbiditypitfallsid)}>
-                        <i className="fa fa-trash" />
+                        <Icon name="trash" />
                       </button>
                     </td>
                   </tr>

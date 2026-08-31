@@ -51,13 +51,14 @@ export async function getPatientsByIds(ids: string[]): Promise<Record<string, Ip
   const map: Record<string, Ipd_visits> = {};
   if (!unique.length) return map;
   const chunkSize = 30;
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    const slice = unique.slice(i, i + chunkSize);
-    const filter = '(' + slice.map((id) => `ipd_visitid eq ${id}`).join(' or ') + ')';
-    const res = await Ipd_visitsService.getAll({ select: SELECT, filter, top: slice.length });
-    (res.data || []).forEach((p) => {
-      map[p.ipd_visitid] = p;
-    });
-  }
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += chunkSize) chunks.push(unique.slice(i, i + chunkSize));
+  const pages = await Promise.all(
+    chunks.map((slice) => {
+      const filter = '(' + slice.map((id) => `ipd_visitid eq ${id}`).join(' or ') + ')';
+      return Ipd_visitsService.getAll({ select: SELECT, filter, top: slice.length });
+    })
+  );
+  pages.forEach((res) => (res.data || []).forEach((p) => { map[p.ipd_visitid] = p; }));
   return map;
 }

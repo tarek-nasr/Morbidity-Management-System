@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ToastContext, type ToastType } from './useToast';
+import Icon, { type IconName } from '../components/Icon';
 
 interface ToastItem {
   id: number;
@@ -37,11 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }
           >
             <span>
-              <i
-                className={
-                  'fa ' + (t.type === 'success' ? 'fa-check-circle' : t.type === 'alert' ? 'fa-exclamation-circle' : 'fa-info-circle')
-                }
-              />
+              <Icon name={(t.type === 'success' ? 'checkCircle' : t.type === 'alert' ? 'alertTriangle' : 'infoCircle') as IconName} />
             </span>
             <div style={{ flex: 1 }}>
               <div style={{ font: '700 12px var(--sans)' }}>{t.title}</div>

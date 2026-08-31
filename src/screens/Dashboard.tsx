@@ -20,6 +20,7 @@ import { RISK_BUCKETS, riskBucketKey } from '../lib/maiEngine';
 import { TRIGGER_LABEL } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
 import MultiSelect from '../components/MultiSelect';
+import Icon, { type IconName } from '../components/Icon';
 
 type TypeFilter = 'all' | 'review' | 'full';
 
@@ -71,11 +72,11 @@ function countBy<T>(arr: T[], field: keyof T, labelMap?: Record<number, string>)
     .sort((a, b) => b.count - a.count);
 }
 
-function KpiCard({ icon, label, value, dim }: { icon: string; label: string; value: string | number; dim?: boolean }) {
+function KpiCard({ icon, label, value, dim }: { icon: IconName; label: string; value: string | number; dim?: boolean }) {
   return (
     <div className="ov-card">
       <div className="ov-lbl">
-        <i className={'fa ' + icon + ' ov-fa-icon'} />
+        <Icon name={icon} className="icon-inline" />
         {label}
       </div>
       <div className={'ov-val' + (dim ? ' dim' : '')}>{value}</div>
@@ -83,12 +84,12 @@ function KpiCard({ icon, label, value, dim }: { icon: string; label: string; val
   );
 }
 
-function BarSection({ title, icon, rows, emptyText }: { title: string; icon: string; rows: CountRow[]; emptyText: string }) {
+function BarSection({ title, icon, rows, emptyText }: { title: string; icon: IconName; rows: CountRow[]; emptyText: string }) {
   if (!rows.length) {
     return (
       <div className="bento">
         <div className="bento-title">
-          <i className={'fa ' + icon} style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+          <Icon name={icon} className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
           {title}
         </div>
         <div className="dash-note">{emptyText}</div>
@@ -99,7 +100,7 @@ function BarSection({ title, icon, rows, emptyText }: { title: string; icon: str
   return (
     <div className="bento">
       <div className="bento-title">
-        <i className={'fa ' + icon} style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+        <Icon name={icon} className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
         {title}
       </div>
       {rows.map((r) => {
@@ -333,8 +334,8 @@ export default function Dashboard() {
             {loading ? 'Loading metrics…' : `${stats.total} total cases · ${stats.full} morbidity review case${stats.full !== 1 ? 's' : ''} · ${stats.review} case review-only`}
           </div>
         </div>
-        <button className="btn btn-outline btn-sm" onClick={load} title="Refresh metrics">
-          <i className="fa fa-rotate-right" /> Refresh
+        <button className="btn btn-outline btn-sm" onClick={load} disabled={loading} title="Refresh metrics">
+          <Icon name="refresh" spin={loading} /> {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
@@ -394,33 +395,27 @@ export default function Dashboard() {
       </div>
 
       {loading ? (
-        <div className="empty">
-          <div className="empty-icon">
-            <svg className="icon" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
-          <div className="empty-title">Loading dashboard…</div>
+        <div className="loading-full" style={{ height: '40vh' }}>
+          <div className="spinner" />
+          <div>Loading dashboard…</div>
           <div className="empty-sub">Computing metrics from cases, peer reviews, MAI scoring, and CAPA actions.</div>
         </div>
       ) : (
         <>
           <div className="dash-grid">
-            <KpiCard icon="fa-folder-open" label="Total Cases" value={stats.total} />
-            <KpiCard icon="fa-file-medical" label="Morbidity Review Cases" value={stats.full} />
-            <KpiCard icon="fa-clipboard-check" label="Case Review Only" value={stats.review} />
-            <KpiCard icon="fa-calendar-day" label="Cases This Month" value={stats.thisMonth} />
-            <KpiCard icon="fa-gauge-high" label="Average MAI Score" value={stats.avgMai ?? '—'} dim={stats.avgMai == null} />
-            <KpiCard icon="fa-list-check" label="Open CAPA Actions" value={stats.openCapa} />
-            <KpiCard icon="fa-triangle-exclamation" label="Overdue CAPA Actions" value={stats.overdueCapa} dim={stats.overdueCapa === 0} />
-            <KpiCard icon="fa-user-clock" label="Meetings Pending" value={stats.meetingsPending} />
+            <KpiCard icon="folder" label="Total Cases" value={stats.total} />
+            <KpiCard icon="fileMedical" label="Morbidity Review Cases" value={stats.full} />
+            <KpiCard icon="clipboardCheck" label="Case Review Only" value={stats.review} />
+            <KpiCard icon="calendar" label="Cases This Month" value={stats.thisMonth} />
+            <KpiCard icon="gauge" label="Average MAI Score" value={stats.avgMai ?? '—'} dim={stats.avgMai == null} />
+            <KpiCard icon="listCheck" label="Open CAPA Actions" value={stats.openCapa} />
+            <KpiCard icon="alertTriangle" label="Overdue CAPA Actions" value={stats.overdueCapa} dim={stats.overdueCapa === 0} />
+            <KpiCard icon="clock" label="Meetings Pending" value={stats.meetingsPending} />
           </div>
 
           <div className="bento">
             <div className="bento-title">
-              <i className="fa fa-chart-pie" style={{ fontSize: 14, color: 'var(--gold-dark)', marginRight: 6 }} />
+              <Icon name="chartPie" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
               MAI Risk Matrix Distribution
             </div>
             <table className="risk-table">
@@ -444,22 +439,22 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <BarSection title="Top Triggers" icon="fa-bolt" rows={stats.triggerRows} emptyText="No triggers recorded yet." />
-          <BarSection title="Cases by Specialty" icon="fa-hospital" rows={stats.specRows} emptyText="No specialty data available." />
+          <BarSection title="Top Triggers" icon="bolt" rows={stats.triggerRows} emptyText="No triggers recorded yet." />
+          <BarSection title="Cases by Specialty" icon="hospital" rows={stats.specRows} emptyText="No specialty data available." />
 
           <div className="dash-sub-grid">
-            <BarSection title="Overall Clinical Opinion" icon="fa-user-doctor" rows={stats.overallRows} emptyText="No peer review opinions recorded yet." />
-            <BarSection title="Causality Opinion" icon="fa-diagram-project" rows={stats.causalityRows} emptyText="No peer review opinions recorded yet." />
+            <BarSection title="Overall Clinical Opinion" icon="doctor" rows={stats.overallRows} emptyText="No peer review opinions recorded yet." />
+            <BarSection title="Causality Opinion" icon="diagram" rows={stats.causalityRows} emptyText="No peer review opinions recorded yet." />
           </div>
 
           <div className="dash-sub-grid">
-            <BarSection title="Pitfall Causality" icon="fa-triangle-exclamation" rows={stats.causalitySplitRows} emptyText="No pitfalls recorded yet." />
-            <BarSection title="Pitfall Error Types" icon="fa-list-ol" rows={stats.errorTypeRows} emptyText="No pitfalls recorded yet." />
+            <BarSection title="Pitfall Causality" icon="alertTriangle" rows={stats.causalitySplitRows} emptyText="No pitfalls recorded yet." />
+            <BarSection title="Pitfall Error Types" icon="listOrdered" rows={stats.errorTypeRows} emptyText="No pitfalls recorded yet." />
           </div>
 
           <div className="dash-sub-grid">
-            <BarSection title="CAPA Action Status" icon="fa-clipboard-list" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
-            <BarSection title="Meeting Acceptance" icon="fa-calendar-check" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
+            <BarSection title="CAPA Action Status" icon="clipboardList" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
+            <BarSection title="Meeting Acceptance" icon="calendarCheck" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
           </div>
         </>
       )}
