@@ -358,11 +358,11 @@ export default function Dashboard() {
         </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Specialty</label>
-          <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} />
+          <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} searchable />
         </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Diagnosis</label>
-          <MultiSelect placeholder="All Diagnoses" options={diagnosisOptions} selected={diagnosis} onChange={setDiagnosis} />
+          <MultiSelect placeholder="All Diagnoses" options={diagnosisOptions} selected={diagnosis} onChange={setDiagnosis} searchable />
         </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
           <label className="field-lbl">Created From</label>

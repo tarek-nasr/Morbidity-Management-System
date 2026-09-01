@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
 
 interface MultiSelectProps {
   placeholder: string;
   options: string[];
   selected: string[];
   onChange: (values: string[]) => void;
+  /** Shows a search box at the top of the dropdown to filter long option lists (e.g. Specialty, Diagnosis). */
+  searchable?: boolean;
 }
 
 /** Checkbox multi-select dropdown used for BU/Specialty/Diagnosis filters. */
-export default function MultiSelect({ placeholder, options, selected, onChange }: MultiSelectProps) {
+export default function MultiSelect({ placeholder, options, selected, onChange, searchable }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -22,12 +27,23 @@ export default function MultiSelect({ placeholder, options, selected, onChange }
     return () => document.removeEventListener('click', onDocClick);
   }, []);
 
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+    } else if (searchable) {
+      searchRef.current?.focus();
+    }
+  }, [open, searchable]);
+
   const label = !selected.length ? placeholder : selected.length === 1 ? selected[0] : `${selected.length} selected`;
 
   function toggle(v: string) {
     if (selected.includes(v)) onChange(selected.filter((x) => x !== v));
     else onChange([...selected, v]);
   }
+
+  const q = query.trim().toLowerCase();
+  const filteredOptions = q ? options.filter((v) => v.toLowerCase().includes(q)) : options;
 
   return (
     <div className="msel" ref={rootRef}>
@@ -36,10 +52,27 @@ export default function MultiSelect({ placeholder, options, selected, onChange }
         <span className="sel-arrow">▼</span>
       </button>
       <div className={'msel-panel' + (open ? ' open' : '')}>
+        {searchable && (
+          <div className="msel-search-row">
+            <Icon name="search" className="msel-search-icon" />
+            <input
+              ref={searchRef}
+              type="text"
+              className="msel-search-input"
+              placeholder="Search…"
+              maxLength={200}
+              value={query}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        )}
         {options.length === 0 ? (
           <div className="msel-empty">No options</div>
+        ) : filteredOptions.length === 0 ? (
+          <div className="msel-empty">No matches for "{query.trim()}"</div>
         ) : (
-          options.map((v) => (
+          filteredOptions.map((v) => (
             <label className="msel-item" key={v}>
               <input type="checkbox" checked={selected.includes(v)} onChange={() => toggle(v)} />
               <span>{v}</span>
