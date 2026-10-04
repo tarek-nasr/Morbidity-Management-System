@@ -4,6 +4,7 @@ import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_cas
 import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
 import type { Morbidit_clinicalappraisals } from '../../generated/models/Morbidit_clinicalappraisalsModel';
 import type { Morbidit_capas } from '../../generated/models/Morbidit_capasModel';
+import { Morbidit_morbiditycasesmorbidit_morbiditystatus as MORBIDITY_STATUS } from '../../generated/models/Morbidit_morbiditycasesModel';
 import { Morbidit_morbidityattendeesService } from '../../generated/services/Morbidit_morbidityattendeesService';
 import { Morbidit_casescenariosService } from '../../generated/services/Morbidit_casescenariosService';
 import { Morbidit_peerreviewsService } from '../../generated/services/Morbidit_peerreviewsService';
@@ -13,8 +14,10 @@ import { Morbidit_capaactionsesService } from '../../generated/services/Morbidit
 import { Morbidit_physicianfeedbacksService } from '../../generated/services/Morbidit_physicianfeedbacksService';
 import { Morbidit_additionalremarksService } from '../../generated/services/Morbidit_additionalremarksService';
 import { loadCaseState } from './dataLoad';
+import { CAPA_ACTION_CLOSED, MORBIDITY_STATUS as STATUS_VALUE, OVERDUE_LOCKED_TABS, computeMorbidityStatus, isTabComplete } from './caseStatus';
+import { Morbidit_morbiditycasesService } from '../../generated/services/Morbidit_morbiditycasesService';
 import type { CaseState, TabId } from './types';
-import { TABS, has } from './types';
+import { TABS } from './types';
 import { useToast } from '../../lib/useToast';
 import { fmtDate, fmtDateTime, minDeadlineDate, toLocalDateTimeInputValue } from '../../lib/format';
 import {
@@ -32,7 +35,7 @@ import {
 import UserPicker from '../../components/UserPicker';
 import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
-import { CapaActionModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
+import { CapaActionModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { exportCaseReport } from './pdfExport';
 
 /** How often the Overview tab re-fetches the case while it is open and the page is visible. */
@@ -149,60 +152,43 @@ export default function CaseDetails({ caseId, onBack }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, loading, caseId]);
 
-  function isComplete(tab: TabId): boolean {
-    if (!state) return false;
-    if (tab === 'meeting') {
-      const a = state.attendee;
-      if (!a) return false;
-      return has(a.morbidit_departmentinvolved) && has(a.morbidit_schedulemeeting);
+  const isComplete = (tab: TabId) => !!state && isTabComplete(state, tab);
+  const statusInfo = state ? computeMorbidityStatus(state) : null;
+
+  // Morbidity Status is assigned automatically: whenever the derived status differs from the
+  // stored one (data saved in a tab, or the 48 working-hour deadline passed), write it back.
+  const statusWriteInFlight = useRef(false);
+  useEffect(() => {
+    if (!state?.caseRec || !statusInfo || statusWriteInFlight.current) return;
+    if (state.caseRec.morbidit_morbiditystatus === statusInfo.status) return;
+    const status = statusInfo.status;
+    statusWriteInFlight.current = true;
+    Morbidit_morbiditycasesService.update(caseId, { morbidit_morbiditystatus: status } as never)
+      .then(() => setState((s) => (s && s.caseRec ? { ...s, caseRec: { ...s.caseRec, morbidit_morbiditystatus: status } as typeof s.caseRec } : s)))
+      .catch((e) => console.warn('[MorbidityOS] Could not update Morbidity Status', e))
+      .finally(() => {
+        statusWriteInFlight.current = false;
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, statusInfo?.status, caseId]);
+
+  // Overdue cases lock Case Scenario → CAPA until a Delay Reason is entered.
+  const overdue = !!statusInfo?.overdue;
+  const isLocked = (tab: TabId) => overdue && OVERDUE_LOCKED_TABS.includes(tab);
+  useEffect(() => {
+    if (overdue && OVERDUE_LOCKED_TABS.includes(activeTab)) setActiveTab('overview');
+  }, [overdue, activeTab]);
+
+  async function saveDelayReason(reason: string) {
+    try {
+      await Morbidit_morbiditycasesService.update(caseId, { morbidit_delayreason: reason, morbidit_morbiditystatus: STATUS_VALUE.open } as never);
+      setState((s) =>
+        s && s.caseRec ? { ...s, caseRec: { ...s.caseRec, morbidit_delayreason: reason, morbidit_morbiditystatus: STATUS_VALUE.open } as typeof s.caseRec } : s
+      );
+      toast('Delay reason saved', 'All tabs are unlocked. The case is Open again.', 'success');
+    } catch (e) {
+      toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
     }
-    if (tab === 'scenario') return !!(state.scenario && has(state.scenario.morbidit_admissiontimelinechronological));
-    if (tab === 'peer') {
-      const p = state.peer;
-      if (!p) return false;
-      const firstCat = p.morbidit_doctorcategory ?? 415920000;
-      if (String(firstCat) === '415920001') {
-        if (!has(p.morbidit_firstpeerreviewertext)) return false;
-      } else if (!p._morbidit_firstpeerreviewer_value) return false;
-      if (!has(p.morbidit_clinicalmanagementassesment)) return false;
-      if (!has(p.morbidit_standardofcareassessment)) return false;
-      if (!has(p.morbidit_identifiedclinicalpitfalls)) return false;
-      if (p.morbidit_wastheoutcomejudgedtobepreventable !== true && p.morbidit_wastheoutcomejudgedtobepreventable !== false) return false;
-      if (p.morbidit_isthereagapbetweenproceduresandpractice !== true && p.morbidit_isthereagapbetweenproceduresandpractice !== false) return false;
-      if (!has(p.morbidit_riskreductionstrategies)) return false;
-      if (p.morbidit_causalityopinion == null) return false;
-      if (p.morbidit_overallopinion == null) return false;
-      if (p.morbidit_requestsecondpeerreview === true) {
-        const secondCat = p.morbidit_seconddoctorcategory ?? 415920000;
-        if (String(secondCat) === '415920001') {
-          if (!has(p.morbidit_secondpeerreviewertext)) return false;
-        } else if (!p._morbidit_secondpeerreviewer_value) return false;
-        if (!has(p.morbidit_secondclinicalmanagementassessment)) return false;
-        if (!has(p.morbidit_secondstandardofcareassessment)) return false;
-        if (!has(p.morbidit_secondidentifiedclinicalpitfalls)) return false;
-        if (p.morbidit_secondwastheoutcomejudgedtobepreventable !== true && p.morbidit_secondwastheoutcomejudgedtobepreventable !== false) return false;
-        if (p.morbidit_secondthereagapbetweenprocedureandpractice !== true && p.morbidit_secondthereagapbetweenprocedureandpractice !== false) return false;
-        if (!has(p.morbidit_secondriskreductionstrategies)) return false;
-        if (p.morbidit_secondcausalityopinion == null) return false;
-        if (p.morbidit_secondoverallopinion == null) return false;
-      }
-      return true;
-    }
-    if (tab === 'appraisal') {
-      const ap = state.appraisal;
-      if (!ap) return false;
-      return has(ap.morbidit_literaturereviewofpublishedevidence) && ap.morbidit_indicatorstatus != null && has(ap.morbidit_justificationcontext);
-    }
-    if (tab === 'mai') {
-      const m = state.mai;
-      if (!m) return false;
-      const selectionsComplete = m.morbidit_severityofmorbiditys != null && m.morbidit_physiologicstatus != null && m.morbidit_priorcomplicationstatus != null && m.morbidit_comorbidityburden != null;
-      return selectionsComplete && m.morbidit_maitotalscoring != null;
-    }
-    if (tab === 'capa') {
-      return !!(state.capa && has(state.capa.morbidit_committeedecisionsagreedactions));
-    }
-    return false;
   }
 
   async function handleExport() {
@@ -270,9 +256,21 @@ export default function CaseDetails({ caseId, onBack }: Props) {
 
       <div className="tabs">
         {TABS.map((t) => {
-          const complete = t.id !== 'overview' && isComplete(t.id);
+          const locked = isLocked(t.id);
+          const complete = !locked && t.id !== 'overview' && isComplete(t.id);
           return (
-            <button key={t.id} className={'tab' + (t.id === activeTab ? ' active' : '')} onClick={() => setActiveTab(t.id)}>
+            <button
+              key={t.id}
+              className={'tab' + (t.id === activeTab ? ' active' : '') + (locked ? ' locked' : '')}
+              onClick={() => (locked ? undefined : setActiveTab(t.id))}
+              title={locked ? 'Locked: enter the delay reason to continue' : undefined}
+            >
+              {locked ? (
+                <svg className="icon" viewBox="0 0 24 24">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              ) : null}
               {t.label}
               {complete ? (
                 <span className="tab-check" title="Section complete and saved">
@@ -286,7 +284,11 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         })}
       </div>
 
-      {activeTab === 'overview' && <OverviewPanel state={state} lastUpdated={lastUpdated} refreshing={refreshing} onRefresh={() => refresh(true)} />}
+      <DelayReasonModal open={overdue} onLeave={onBack} onSave={saveDelayReason} />
+
+      {activeTab === 'overview' && (
+        <OverviewPanel state={state} status={statusInfo?.status ?? null} lastUpdated={lastUpdated} refreshing={refreshing} onRefresh={() => refresh(true)} />
+      )}
       {activeTab === 'meeting' && (
         <MeetingPanel
           caseId={caseId}
@@ -318,11 +320,13 @@ export default function CaseDetails({ caseId, onBack }: Props) {
 // ============================ OVERVIEW ============================
 function OverviewPanel({
   state,
+  status,
   lastUpdated,
   refreshing,
   onRefresh,
 }: {
   state: CaseState;
+  status: number | null;
   lastUpdated: Date | null;
   refreshing: boolean;
   onRefresh: () => void;
@@ -332,6 +336,12 @@ function OverviewPanel({
   const soi = state.mai?.morbidit_totalsoiscore;
   const meetingTxt = state.attendee?.morbidit_schedulemeeting ? fmtDateTime(state.attendee.morbidit_schedulemeeting) : 'Pending';
   const peerName = state.peerReviewerName || (state.peer ? 'Assigned' : 'Not yet assigned');
+  const statusTxt = status != null ? MORBIDITY_STATUS[status as keyof typeof MORBIDITY_STATUS] : null;
+  const delayReason = state.caseRec?.morbidit_delayreason;
+  // CAPA Closure % = Closed CAPA actions / all CAPA actions on the case.
+  const capaTotal = state.capaActions.length;
+  const capaClosed = state.capaActions.filter((a) => a.morbidit_capaactionstatus === CAPA_ACTION_CLOSED).length;
+  const capaClosureTxt = capaTotal ? `${Math.round((capaClosed / capaTotal) * 100)}% (${capaClosed}/${capaTotal} closed)` : 'No CAPA actions';
   function card(icon: IconName, label: string, val: string | number, dim?: boolean) {
     return (
       <div className="ov-card">
@@ -353,13 +363,26 @@ function OverviewPanel({
         </button>
       </div>
       <div className="ov-grid">
+        {card('listCheck', 'Morbidity Status', statusTxt || 'Not set', !statusTxt)}
         {card('doctor', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
         {card('eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
         {card('calendarCheck', 'Meeting Scheduled', meetingTxt, !state.attendee?.morbidit_schedulemeeting)}
         {card('alertTriangle', 'Severity', sev || 'Pending classification', !sev)}
         {card('chart', 'SOI Score', soi != null ? soi : 'Pending', soi == null)}
+        {card('checkCircle', 'CAPA Closure Percentage', capaClosureTxt, !capaTotal)}
         {card('clock', 'Case Submitted', state.caseRec?.createdon ? fmtDateTime(state.caseRec.createdon) : '—', false)}
       </div>
+      {delayReason ? (
+        <div className="ov-card" style={{ marginTop: 12 }}>
+          <div className="ov-lbl">
+            <Icon name="alertTriangle" className="icon-inline" />
+            Delay Reason
+          </div>
+          <div className="ov-val" style={{ whiteSpace: 'pre-wrap', fontWeight: 500 }}>
+            {delayReason}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -563,9 +586,11 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
   }, [scenario]);
 
   async function save() {
-    if (!timeline.trim()) {
-      toast('Required fields missing', 'Please complete: Admission Timeline (Chronological).', 'alert');
-      setFeedback('Required: Admission Timeline (Chronological)');
+    const missing: string[] = [];
+    if (!timeline.trim()) missing.push('Admission Timeline (Chronological)');
+    if (missing.length) {
+      toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+      setFeedback(`Required: ${missing.join('; ')}`);
       setError(true);
       return;
     }
@@ -577,13 +602,16 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
         morbidit_summarynarrative: narrative.trim() || null,
       };
       let id = scenario?.morbidit_casescenarioid;
+      // createdon of the scenario marks when the case moved to Ongoing; keep it locally for new records.
+      let createdon = scenario?.createdon;
       if (!id) {
         const res = await Morbidit_casescenariosService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`, statecode: 0, ...data } as never);
         id = res.data?.morbidit_casescenarioid;
+        createdon = res.data?.createdon || new Date().toISOString();
       } else {
         await Morbidit_casescenariosService.update(id, data as never);
       }
-      onSaved({ ...(scenario || {}), ...data, morbidit_casescenarioid: id } as Morbidit_casescenarios);
+      onSaved({ ...(scenario || {}), ...data, morbidit_casescenarioid: id, createdon } as Morbidit_casescenarios);
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -1637,7 +1665,17 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                 const type = CAPA_TYPE.find((x) => x[0] === a.type)?.[1] || '—';
                 const status = CAPA_STATUS.find((x) => x[0] === a.status)?.[1] || '—';
                 const pitLabel = ERRORTYPE.find((x) => x[0] === a.pitfall)?.[1]?.split(' (')[0] || '—';
-                const statusCls = a.status === 415920002 || a.status === 415920004 ? 'b-green' : a.status === 415920001 ? 'b-amber' : a.status === 415920003 ? 'b-info' : 'b-gold';
+                // New = gold, In Progress / On Hold = amber, Submitted = info, Closed = green, Cancelled / Rejected = danger.
+                const statusCls =
+                  a.status === 415920003
+                    ? 'b-green'
+                    : a.status === 415920001 || a.status === 415920004
+                      ? 'b-amber'
+                      : a.status === 415920002
+                        ? 'b-info'
+                        : a.status === 415920005 || a.status === 415920006
+                          ? 'b-danger'
+                          : 'b-gold';
                 return (
                   <tr key={a.localId}>
                     <td>

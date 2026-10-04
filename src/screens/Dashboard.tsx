@@ -15,9 +15,10 @@ import type { Morbidit_capaactionses } from '../generated/models/Morbidit_capaac
 import type { Morbidit_capas } from '../generated/models/Morbidit_capasModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from '../lib/patients';
+import { timed } from '../lib/timing';
 import { splitDiagnoses, round2 } from '../lib/format';
 import { RISK_BUCKETS, riskBucketKey } from '../lib/maiEngine';
-import { TRIGGER_LABEL } from '../lib/optionSets';
+import { CAPA_OPEN_STATUSES, CAPA_STATUS, TRIGGER_LABEL } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
 import MultiSelect from '../components/MultiSelect';
 import Icon, { type IconName } from '../components/Icon';
@@ -45,14 +46,21 @@ const ERRORTYPE_LABEL: Record<number, string> = {
   415920006: 'Deviation — Repeated',
   415920007: 'Negligence',
 };
-const CAPA_STATUS_LABEL: Record<number, string> = {
-  415920000: 'Not Started',
-  415920001: 'In Progress',
-  415920002: 'Completed',
-  415920003: 'Pending Verification',
-  415920004: 'Closed',
-};
-const CAPA_OPEN_STATUSES = [415920000, 415920001, 415920003];
+const CAPA_STATUS_LABEL: Record<number, string> = Object.fromEntries(CAPA_STATUS);
+
+interface DashboardData {
+  cases: Morbidit_morbiditycases[];
+  patients: Record<string, Ipd_visits>;
+  mai: Morbidit_maiscorings[];
+  peer: Morbidit_peerreviews[];
+  attendee: Morbidit_morbidityattendees[];
+  pitfalls: Morbidit_morbiditypitfallses[];
+  capaActions: Morbidit_capaactionses[];
+  capas: Morbidit_capas[];
+}
+
+/** Last successfully loaded dashboard data, kept in memory so revisiting the Dashboard renders instantly while it re-fetches. */
+let cachedData: DashboardData | null = null;
 
 interface CountRow {
   label: string;
@@ -123,15 +131,15 @@ function BarSection({ title, icon, rows, emptyText }: { title: string; icon: Ico
 
 export default function Dashboard() {
   const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [cases, setCases] = useState<Morbidit_morbiditycases[]>([]);
-  const [patients, setPatients] = useState<Record<string, Ipd_visits>>({});
-  const [mai, setMai] = useState<Morbidit_maiscorings[]>([]);
-  const [peer, setPeer] = useState<Morbidit_peerreviews[]>([]);
-  const [attendee, setAttendee] = useState<Morbidit_morbidityattendees[]>([]);
-  const [pitfalls, setPitfalls] = useState<Morbidit_morbiditypitfallses[]>([]);
-  const [capaActions, setCapaActions] = useState<Morbidit_capaactionses[]>([]);
-  const [capas, setCapas] = useState<Morbidit_capas[]>([]);
+  const [loading, setLoading] = useState(!cachedData);
+  const [cases, setCases] = useState<Morbidit_morbiditycases[]>(cachedData?.cases || []);
+  const [patients, setPatients] = useState<Record<string, Ipd_visits>>(cachedData?.patients || {});
+  const [mai, setMai] = useState<Morbidit_maiscorings[]>(cachedData?.mai || []);
+  const [peer, setPeer] = useState<Morbidit_peerreviews[]>(cachedData?.peer || []);
+  const [attendee, setAttendee] = useState<Morbidit_morbidityattendees[]>(cachedData?.attendee || []);
+  const [pitfalls, setPitfalls] = useState<Morbidit_morbiditypitfallses[]>(cachedData?.pitfalls || []);
+  const [capaActions, setCapaActions] = useState<Morbidit_capaactionses[]>(cachedData?.capaActions || []);
+  const [capas, setCapas] = useState<Morbidit_capas[]>(cachedData?.capas || []);
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [bu, setBu] = useState<string[]>([]);
@@ -141,31 +149,51 @@ export default function Dashboard() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  async function load() {
-    setLoading(true);
+  /** When `silent`, cached numbers stay on screen while fresh data loads. */
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
-      const [casesRes, maiRes, peerRes, attendeeRes, pitfallsRes, capaActionsRes, capasRes] = await Promise.all([
+      // Patients depend only on the case list, so start that lookup as soon as cases arrive
+      // instead of waiting for the slowest of the other six tables.
+      const casesAndPatients = timed(
+        'Dashboard: cases',
         Morbidit_morbiditycasesService.getAll({
           select: ['morbidit_morbiditycaseid', 'morbidit_typeofinvestigation', 'morbidit_morbiditytrigger', 'createdon', '_morbidit_patient_value'],
           top: 5000,
-        }),
-        Morbidit_maiscoringsService.getAll({ select: ['morbidit_maiscoringid', 'morbidit_maitotalscoring', '_morbidit_morbiditycase_value'], top: 5000 }),
-        Morbidit_peerreviewsService.getAll({ select: ['morbidit_causalityopinion', 'morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 }),
-        Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_schedulemeeting', '_morbidit_morbiditycase_value'], top: 5000 }),
-        Morbidit_morbiditypitfallsesService.getAll({ select: ['morbidit_errortype', 'morbidit_causality', '_morbidit_maiscoring_value'], top: 5000 }),
-        Morbidit_capaactionsesService.getAll({ select: ['morbidit_capaactionstatus', 'morbidit_deadline', '_morbidit_capa_value'], top: 5000 }),
-        Morbidit_capasService.getAll({ select: ['morbidit_capaid', '_morbidit_morbiditycase_value'], top: 5000 }),
+        })
+      ).then(async (res) => {
+        const c = res.data || [];
+        const patientIds = c.map((x) => x._morbidit_patient_value).filter((v): v is string => !!v);
+        return { c, p: await timed('Dashboard: patients', getPatientsByIds(patientIds)) };
+      });
+      const [{ c, p }, maiRes, peerRes, attendeeRes, pitfallsRes, capaActionsRes, capasRes] = await Promise.all([
+        casesAndPatients,
+        timed('Dashboard: MAI', Morbidit_maiscoringsService.getAll({ select: ['morbidit_maiscoringid', 'morbidit_maitotalscoring', '_morbidit_morbiditycase_value'], top: 5000 })),
+        timed('Dashboard: peer reviews', Morbidit_peerreviewsService.getAll({ select: ['morbidit_causalityopinion', 'morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 })),
+        timed('Dashboard: meetings', Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_schedulemeeting', '_morbidit_morbiditycase_value'], top: 5000 })),
+        timed('Dashboard: pitfalls', Morbidit_morbiditypitfallsesService.getAll({ select: ['morbidit_errortype', 'morbidit_causality', '_morbidit_maiscoring_value'], top: 5000 })),
+        timed('Dashboard: CAPA actions', Morbidit_capaactionsesService.getAll({ select: ['morbidit_capaactionstatus', 'morbidit_deadline', '_morbidit_capa_value'], top: 5000 })),
+        timed('Dashboard: CAPAs', Morbidit_capasService.getAll({ select: ['morbidit_capaid', '_morbidit_morbiditycase_value'], top: 5000 })),
       ]);
-      const c = casesRes.data || [];
-      setCases(c);
-      setMai(maiRes.data || []);
-      setPeer(peerRes.data || []);
-      setAttendee(attendeeRes.data || []);
-      setPitfalls(pitfallsRes.data || []);
-      setCapaActions(capaActionsRes.data || []);
-      setCapas(capasRes.data || []);
-      const patientIds = c.map((x) => x._morbidit_patient_value).filter((v): v is string => !!v);
-      setPatients(await getPatientsByIds(patientIds));
+      const data: DashboardData = {
+        cases: c,
+        patients: p,
+        mai: maiRes.data || [],
+        peer: peerRes.data || [],
+        attendee: attendeeRes.data || [],
+        pitfalls: pitfallsRes.data || [],
+        capaActions: capaActionsRes.data || [],
+        capas: capasRes.data || [],
+      };
+      setCases(data.cases);
+      setPatients(data.patients);
+      setMai(data.mai);
+      setPeer(data.peer);
+      setAttendee(data.attendee);
+      setPitfalls(data.pitfalls);
+      setCapaActions(data.capaActions);
+      setCapas(data.capas);
+      cachedData = data;
     } catch (e) {
       toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
     } finally {
@@ -174,7 +202,7 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    load();
+    load(!!cachedData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -343,7 +371,7 @@ export default function Dashboard() {
             {loading ? 'Loading metrics…' : `${stats.total} total cases · ${stats.full} morbidity review case${stats.full !== 1 ? 's' : ''} · ${stats.review} case review-only`}
           </div>
         </div>
-        <button className="btn btn-outline btn-sm" onClick={load} disabled={loading} title="Refresh metrics">
+        <button className="btn btn-outline btn-sm" onClick={() => load()} disabled={loading} title="Refresh metrics">
           <Icon name="refresh" spin={loading} /> {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>

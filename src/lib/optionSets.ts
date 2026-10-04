@@ -1,4 +1,5 @@
 import { Morbidit_morbiditycasesmorbidit_casereviewcriteria } from '../generated/models/Morbidit_morbiditycasesModel';
+import { Morbidit_capaactionsesmorbidit_capaactionstatus } from '../generated/models/Morbidit_capaactionsesModel';
 
 export type OptSet = [number, string][];
 
@@ -31,13 +32,11 @@ export const CAPA_TYPE: OptSet = [
   [415920001, 'Preventive'],
 ];
 
-export const CAPA_STATUS: OptSet = [
-  [415920000, 'Not Started'],
-  [415920001, 'In Progress'],
-  [415920002, 'Completed'],
-  [415920003, 'Pending Verification'],
-  [415920004, 'Closed'],
-];
+/** CAPA Action Status, read from the generated model so it stays in sync with the Dataverse choice. */
+export const CAPA_STATUS: OptSet = Object.entries(Morbidit_capaactionsesmorbidit_capaactionstatus).map(([v, l]) => [Number(v), l.trim()]);
+
+/** CAPA action statuses that still need work (New, In Progress, Submitted, On Hold, Rejected). Closed and Cancelled are done. */
+export const CAPA_OPEN_STATUSES = [415920000, 415920001, 415920002, 415920004, 415920006];
 
 export const DECISION_OUTCOME: OptSet = [
   [415920000, 'No Issues Identified'],

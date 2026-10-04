@@ -64,6 +64,7 @@ export type Morbidit_morbiditycasesstatuscode = keyof typeof Morbidit_morbidityc
 export interface Morbidit_morbiditycasesBase {
   importsequencenumber?: number;
   morbidit_casereviewcriteria?: Morbidit_morbiditycasesmorbidit_casereviewcriteria[];
+  morbidit_delayreason?: string;
   morbidit_morbiditycaseid: string;
   morbidit_morbiditystatus?: Morbidit_morbiditycasesmorbidit_morbiditystatus;
   morbidit_morbiditytrigger?: Morbidit_morbiditycasesmorbidit_morbiditytrigger[];

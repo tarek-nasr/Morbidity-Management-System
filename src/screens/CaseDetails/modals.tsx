@@ -4,15 +4,18 @@ import { minDeadlineDate, isoDate } from '../../lib/format';
 import UserPicker from '../../components/UserPicker';
 import Icon from '../../components/Icon';
 
-function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+/** Without `onClose` the dialog is mandatory: no × button. */
+function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose?: () => void; children: React.ReactNode }) {
   return (
     <div className={'modal-overlay' + (open ? ' active' : '')}>
       <div className="modal-box">
         <div className="modal-hdr">
           <div className="modal-title">{title}</div>
-          <button className="modal-close" onClick={onClose}>
-            ×
-          </button>
+          {onClose ? (
+            <button className="modal-close" onClick={onClose}>
+              ×
+            </button>
+          ) : null}
         </div>
         <div className="modal-body">{children}</div>
       </div>
@@ -391,6 +394,58 @@ export function AdditionalRemarkModal({
         </button>
         <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={saving}>
           <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Remark'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Mandatory dialog shown when a case is Overdue: the Delay Reason must be entered before work can continue. */
+export function DelayReasonModal({ open, onLeave, onSave }: { open: boolean; onLeave: () => void; onSave: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) setReason('');
+  }, [open]);
+
+  async function save() {
+    if (!reason.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave(reason.trim());
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open={open} title="Case Overdue">
+      <div className="delay-callout">
+        <Icon name="alertTriangle" />
+        <span>You are delayed in discussing this case. Kindly mention the reason for the delay so you can follow up.</span>
+      </div>
+      <div className="field">
+        <label className="field-lbl" htmlFor="delay-reason-input">
+          Delay Reason <span className="nr-required">*</span>
+        </label>
+        <textarea
+          id="delay-reason-input"
+          className="field-input"
+          rows={4}
+          maxLength={2000}
+          placeholder="Write the reason for the delay…"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          autoFocus
+        />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onLeave}>
+          Back to Case Registry
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={save} disabled={!reason.trim() || saving}>
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Submit Delay Reason'}
         </button>
       </div>
     </Modal>

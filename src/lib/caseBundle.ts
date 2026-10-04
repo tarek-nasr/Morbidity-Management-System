@@ -23,6 +23,7 @@ import type { Morbidit_additionalremarks } from '../generated/models/Morbidit_ad
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from './patients';
 import { getUsersByIds } from './users';
+import { timed } from './timing';
 
 export interface CaseBundle {
   case: Morbidit_morbiditycases;
@@ -66,9 +67,26 @@ async function fetchAllByCaseIds<T>(
   return fetchChunked(getAll, chunkFilter('_morbidit_morbiditycase_value', caseIds));
 }
 
-/** Loads the case list (for Registry / Dashboard) joined to patient + first-peer-reviewer name. */
-export async function loadCaseList(): Promise<{ cases: Morbidit_morbiditycases[]; patients: Record<string, Ipd_visits>; peerReviewerNames: Record<string, string> }> {
-  const casesRes = await Morbidit_morbiditycasesService.getAll({
+export interface CaseList {
+  cases: Morbidit_morbiditycases[];
+  patients: Record<string, Ipd_visits>;
+  peerReviewerNames: Record<string, string>;
+}
+
+/** Last successfully loaded case list, kept in memory so revisiting the Registry renders instantly while it re-fetches. */
+let cachedCaseList: CaseList | null = null;
+
+export function getCachedCaseList(): CaseList | null {
+  return cachedCaseList;
+}
+
+export function setCachedCaseList(list: CaseList) {
+  cachedCaseList = list;
+}
+
+/** Loads the case list (for the Registry) joined to patient. Peer-reviewer names load separately via loadPeerReviewerNames. */
+export async function loadCaseList(): Promise<{ cases: Morbidit_morbiditycases[]; patients: Record<string, Ipd_visits> }> {
+  const casesRes = await timed('Registry: cases', Morbidit_morbiditycasesService.getAll({
     select: [
       'morbidit_morbiditycaseid',
       'morbidit_name',
@@ -80,39 +98,38 @@ export async function loadCaseList(): Promise<{ cases: Morbidit_morbiditycases[]
     ],
     orderBy: ['createdon desc'],
     top: 500,
-  });
+  }));
   const cases = casesRes.data || [];
-  const caseIds = cases.map((c) => c.morbidit_morbiditycaseid);
   const patientIds = cases.map((c) => c._morbidit_patient_value).filter((v): v is string => !!v);
+  const patients = await timed('Registry: patients', getPatientsByIds(patientIds));
+  return { cases, patients };
+}
 
-  // Patients are essential (the table shows patient name/specialty for every row) so a
-  // failure there should surface as a real error. The peer-reviewer-name annotation is a
-  // nice-to-have used only for search matching — if that join fails, degrade quietly rather
-  // than blocking the whole registry from rendering.
-  const [patients, peerReviewerNames] = await Promise.all([
-    getPatientsByIds(patientIds),
-    (async () => {
-      try {
-        const peerRows = await fetchAllByCaseIds<Morbidit_peerreviews>(
-          (opts) => Morbidit_peerreviewsService.getAll({ select: ['_morbidit_morbiditycase_value', '_morbidit_firstpeerreviewer_value'], ...opts }),
-          caseIds
-        );
-        const reviewerIds = peerRows.map((p) => p._morbidit_firstpeerreviewer_value).filter((v): v is string => !!v);
-        const userNames = await getUsersByIds(reviewerIds);
-        const names: Record<string, string> = {};
-        peerRows.forEach((p) => {
-          const cid = p._morbidit_morbiditycase_value;
-          const name = p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] : '';
-          if (cid && name) names[cid] = name;
-        });
-        return names;
-      } catch {
-        return {} as Record<string, string>;
-      }
-    })(),
-  ]);
-
-  return { cases, patients, peerReviewerNames };
+/**
+ * Resolves the first peer reviewer's name per case. Only used for search matching, so it loads
+ * after the table has rendered, and failures degrade quietly to an empty map.
+ */
+export async function loadPeerReviewerNames(caseIds: string[]): Promise<Record<string, string>> {
+  try {
+    const peerRows = await timed(
+      'Registry: peer reviews',
+      fetchAllByCaseIds<Morbidit_peerreviews>(
+        (opts) => Morbidit_peerreviewsService.getAll({ select: ['_morbidit_morbiditycase_value', '_morbidit_firstpeerreviewer_value'], ...opts }),
+        caseIds
+      )
+    );
+    const reviewerIds = peerRows.map((p) => p._morbidit_firstpeerreviewer_value).filter((v): v is string => !!v);
+    const userNames = await timed('Registry: reviewer names', getUsersByIds(reviewerIds));
+    const names: Record<string, string> = {};
+    peerRows.forEach((p) => {
+      const cid = p._morbidit_morbiditycase_value;
+      const name = p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] : '';
+      if (cid && name) names[cid] = name;
+    });
+    return names;
+  } catch {
+    return {};
+  }
 }
 
 /** Loads the full child-record bundle for one or more cases (used by CaseDetails and the Excel export). */
@@ -120,12 +137,18 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
   const out: Record<string, CaseBundle> = {};
   if (!caseIds.length) return out;
 
-  const cases = await fetchChunked<Morbidit_morbiditycases>(
-    (o) => Morbidit_morbiditycasesService.getAll(o),
-    chunkFilter('morbidit_morbiditycaseid', caseIds)
+  // The case rows (and their patients) and the child tables are all keyed by caseIds,
+  // so fetch them together rather than waiting for the case rows first.
+  const casesAndPatients = timed(
+    'Case bundle: cases + patients',
+    fetchChunked<Morbidit_morbiditycases>((o) => Morbidit_morbiditycasesService.getAll(o), chunkFilter('morbidit_morbiditycaseid', caseIds)).then(async (cases) => {
+      const patientIds = cases.map((c) => c._morbidit_patient_value).filter((v): v is string => !!v);
+      return { cases, patients: await getPatientsByIds(patientIds) };
+    })
   );
 
-  const [attendees, scenarios, peers, appraisals, mais, capas] = await Promise.all([
+  const [{ cases, patients }, attendees, scenarios, peers, appraisals, mais, capas] = await Promise.all([
+    casesAndPatients,
     fetchAllByCaseIds<Morbidit_morbidityattendees>((o) => Morbidit_morbidityattendeesService.getAll(o), caseIds),
     fetchAllByCaseIds<Morbidit_casescenarios>((o) => Morbidit_casescenariosService.getAll(o), caseIds),
     fetchAllByCaseIds<Morbidit_peerreviews>((o) => Morbidit_peerreviewsService.getAll(o), caseIds),
@@ -138,14 +161,13 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
   const maiIds = mais.map((m) => m.morbidit_maiscoringid);
   const capaIds = capas.map((c) => c.morbidit_capaid);
 
-  const [physicianFeedback, additionalRemarks, pitfalls, capaActions] = await Promise.all([
+  const [physicianFeedback, additionalRemarks, pitfalls, capaActions] = await timed('Case bundle: feedback / remarks / pitfalls / CAPA actions', Promise.all([
     fetchChunked<Morbidit_physicianfeedbacks>((o) => Morbidit_physicianfeedbacksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
     fetchChunked<Morbidit_additionalremarks>((o) => Morbidit_additionalremarksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
     fetchChunked<Morbidit_morbiditypitfallses>((o) => Morbidit_morbiditypitfallsesService.getAll(o), chunkFilter('_morbidit_maiscoring_value', maiIds)),
     fetchChunked<Morbidit_capaactionses>((o) => Morbidit_capaactionsesService.getAll(o), chunkFilter('_morbidit_capa_value', capaIds)),
-  ]);
+  ]));
 
-  const patientIds = cases.map((c) => c._morbidit_patient_value).filter((v): v is string => !!v);
   const userIds = [
     ...peers.map((p) => p._morbidit_firstpeerreviewer_value),
     ...peers.map((p) => p._morbidit_secondpeerreviewer_value),
@@ -154,7 +176,7 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
     ...additionalRemarks.map((r) => r._morbidit_username_value),
   ].filter((v): v is string => !!v);
 
-  const [patients, userNames] = await Promise.all([getPatientsByIds(patientIds), getUsersByIds(userIds)]);
+  const userNames = await timed('Case bundle: user names', getUsersByIds(userIds));
 
   for (const c of cases) {
     const cid = c.morbidit_morbiditycaseid;

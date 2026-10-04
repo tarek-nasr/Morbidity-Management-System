@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
-import { loadCaseList } from '../lib/caseBundle';
+import { getCachedCaseList, loadCaseList, loadPeerReviewerNames, setCachedCaseList } from '../lib/caseBundle';
 import { exportCasesToExcel } from '../lib/excelExport';
 import { fmtDate, splitDiagnoses } from '../lib/format';
 import { TRIGGER_LABEL } from '../lib/optionSets';
@@ -18,11 +18,12 @@ interface Props {
 
 export default function Registry({ onOpenCase, onNew }: Props) {
   const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
+  const cached = getCachedCaseList();
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
-  const [cases, setCases] = useState<Morbidit_morbiditycases[]>([]);
-  const [patients, setPatients] = useState<Record<string, Ipd_visits>>({});
-  const [peerNames, setPeerNames] = useState<Record<string, string>>({});
+  const [cases, setCases] = useState<Morbidit_morbiditycases[]>(cached?.cases || []);
+  const [patients, setPatients] = useState<Record<string, Ipd_visits>>(cached?.patients || {});
+  const [peerNames, setPeerNames] = useState<Record<string, string>>(cached?.peerReviewerNames || {});
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [search, setSearch] = useState('');
@@ -34,14 +35,18 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   const [dateTo, setDateTo] = useState('');
   const [exporting, setExporting] = useState(false);
 
-  async function load() {
-    setLoading(true);
+  /** Loads cases + patients, then fills in peer-reviewer names in the background. When `silent`, cached rows stay on screen meanwhile. */
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const { cases: c, patients: p, peerReviewerNames } = await loadCaseList();
+      const { cases: c, patients: p } = await loadCaseList();
       setCases(c);
       setPatients(p);
-      setPeerNames(peerReviewerNames);
+      setLoading(false);
+      const names = await loadPeerReviewerNames(c.map((x) => x.morbidit_morbiditycaseid));
+      setPeerNames(names);
+      setCachedCaseList({ cases: c, patients: p, peerReviewerNames: names });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load cases');
       toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
@@ -51,7 +56,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   }
 
   useEffect(() => {
-    load();
+    load(!!cached);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -176,7 +181,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
           <button className="btn btn-outline btn-sm" onClick={handleExport} disabled={exporting} title="Export the currently filtered/searched cases to Excel">
             <Icon name={exporting ? 'spinner' : 'export'} spin={exporting} /> {exporting ? 'Exporting…' : 'Export to Excel'}
           </button>
-          <button className="btn btn-outline btn-sm" onClick={load} disabled={loading} title="Refresh list">
+          <button className="btn btn-outline btn-sm" onClick={() => load()} disabled={loading} title="Refresh list">
             <Icon name="refresh" spin={loading} /> {loading ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>

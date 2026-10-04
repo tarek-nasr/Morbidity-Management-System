@@ -173,6 +173,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
         data['morbidit_Patient@odata.bind'] = `/ipd_visits(${pid})`;
       }
       data.statecode = 0;
+      data.morbidit_morbiditystatus = 415920000; // Open
 
       await Morbidit_morbiditycasesService.create(data as never);
       toast('Case Created', 'Case request submitted successfully.', 'success');

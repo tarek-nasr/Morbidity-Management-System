@@ -173,20 +173,26 @@
           "x-ms-dataverse-type": "PicklistType",
           "x-ms-schema-name": "morbidit_CAPAActionStatus",
           "enum": [
-            "Not Started\t",
+            "New",
             "In Progress",
-            "Completed",
-            "Pending Verification",
-            "Closed"
+            "Submitted",
+            "Closed",
+            "On Hold",
+            "Cancelled",
+            "Rejected"
           ],
           "x-ms-enum-values": [
             415920000,
             415920001,
             415920002,
             415920003,
-            415920004
+            415920004,
+            415920005,
+            415920006
           ],
           "Color": [
+            null,
+            null,
             null,
             null,
             null,

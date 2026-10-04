@@ -202,6 +202,14 @@
           "x-ms-schema-name": "morbidit_casereviewcriteriaName",
           "x-ms-read-only": true
         },
+        "morbidit_delayreason": {
+          "type": "string",
+          "title": "Delay Reason",
+          "x-ms-dataverse-attribute": "morbidit_delayreason",
+          "x-ms-dataverse-type": "MemoType",
+          "x-ms-schema-name": "morbidit_DelayReason",
+          "maxLength": 2000
+        },
         "morbidit_morbiditycaseid": {
           "type": "string",
           "title": "Morbidity Case",
