@@ -212,6 +212,46 @@
           "required": true,
           "x-ms-keyType": "primary"
         },
+        "morbidit_morbiditystatus": {
+          "type": "string",
+          "title": "Morbidity Status",
+          "x-ms-dataverse-attribute": "morbidit_morbiditystatus",
+          "x-ms-dataverse-type": "PicklistType",
+          "x-ms-schema-name": "morbidit_MorbidityStatus",
+          "enum": [
+            "Open",
+            "Ongoing",
+            "Completed",
+            "Overdue",
+            "Closed"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002,
+            415920003,
+            415920004
+          ],
+          "Color": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "5f0f2890-d5bf-f111-aaaf-00224882d001",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Morbidity Status",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_morbiditystatusname": {
+          "type": "string",
+          "title": "morbidit_morbiditystatusname",
+          "x-ms-dataverse-attribute": "morbidit_morbiditystatusname",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_morbiditystatusName",
+          "x-ms-read-only": true
+        },
         "morbidit_morbiditytrigger": {
           "type": "string",
           "title": "Morbidity Trigger",

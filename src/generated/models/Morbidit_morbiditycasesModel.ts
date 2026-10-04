@@ -17,6 +17,14 @@ export const Morbidit_morbiditycasesmorbidit_casereviewcriteria = {
   415920011: 'Others'
 } as const;
 export type Morbidit_morbiditycasesmorbidit_casereviewcriteria = keyof typeof Morbidit_morbiditycasesmorbidit_casereviewcriteria;
+export const Morbidit_morbiditycasesmorbidit_morbiditystatus = {
+  415920000: 'Open',
+  415920001: 'Ongoing',
+  415920002: 'Completed',
+  415920003: 'Overdue',
+  415920004: 'Closed'
+} as const;
+export type Morbidit_morbiditycasesmorbidit_morbiditystatus = keyof typeof Morbidit_morbiditycasesmorbidit_morbiditystatus;
 export const Morbidit_morbiditycasesmorbidit_morbiditytrigger = {
   769380000: 'Unplanned return to critical care unit again within 48 hours',
   769380001: 'Unplanned transfer to critical care unit from OR',
@@ -57,6 +65,7 @@ export interface Morbidit_morbiditycasesBase {
   importsequencenumber?: number;
   morbidit_casereviewcriteria?: Morbidit_morbiditycasesmorbidit_casereviewcriteria[];
   morbidit_morbiditycaseid: string;
+  morbidit_morbiditystatus?: Morbidit_morbiditycasesmorbidit_morbiditystatus;
   morbidit_morbiditytrigger?: Morbidit_morbiditycasesmorbidit_morbiditytrigger[];
   morbidit_name?: string;
   "morbidit_Patient@odata.bind"?: string;
@@ -81,6 +90,7 @@ export interface Morbidit_morbiditycases extends Morbidit_morbiditycasesBase {
   modifiedonbehalfbyname?: string;
   modifiedonbehalfbyyominame: string;
   morbidit_casereviewcriterianame?: string;
+  morbidit_morbiditystatusname?: string;
   morbidit_morbiditytriggername?: string;
   morbidit_patientname?: string;
   morbidit_typeofinvestigationname?: string;
