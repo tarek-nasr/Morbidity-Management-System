@@ -151,7 +151,7 @@ export default function Dashboard() {
         }),
         Morbidit_maiscoringsService.getAll({ select: ['morbidit_maiscoringid', 'morbidit_maitotalscoring', '_morbidit_morbiditycase_value'], top: 5000 }),
         Morbidit_peerreviewsService.getAll({ select: ['morbidit_causalityopinion', 'morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 }),
-        Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_meetingacceptance', '_morbidit_morbiditycase_value'], top: 5000 }),
+        Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_schedulemeeting', '_morbidit_morbiditycase_value'], top: 5000 }),
         Morbidit_morbiditypitfallsesService.getAll({ select: ['morbidit_errortype', 'morbidit_causality', '_morbidit_maiscoring_value'], top: 5000 }),
         Morbidit_capaactionsesService.getAll({ select: ['morbidit_capaactionstatus', 'morbidit_deadline', '_morbidit_capa_value'], top: 5000 }),
         Morbidit_capasService.getAll({ select: ['morbidit_capaid', '_morbidit_morbiditycase_value'], top: 5000 }),
@@ -252,7 +252,9 @@ export default function Dashboard() {
     const overdueCapa = capaActionRows.filter(
       (a) => a.morbidit_deadline && new Date(a.morbidit_deadline) < now && a.morbidit_capaactionstatus != null && CAPA_OPEN_STATUSES.includes(a.morbidit_capaactionstatus)
     ).length;
-    const meetingsPending = attendeeRows.filter((a) => a.morbidit_meetingacceptance !== true && a.morbidit_meetingacceptance !== false).length;
+    // A meeting is pending until a date/time has been scheduled for the case.
+    const scheduledCaseIds = new Set(attendeeRows.filter((a) => a.morbidit_schedulemeeting).map((a) => a._morbidit_morbiditycase_value));
+    const meetingsPending = filteredCases.filter((c) => !scheduledCaseIds.has(c.morbidit_morbiditycaseid)).length;
 
     const riskCounts: Record<string, number> = {};
     scored.forEach((m) => {
@@ -295,8 +297,7 @@ export default function Dashboard() {
 
     const capaStatusRows = countBy(capaActionRows, 'morbidit_capaactionstatus', CAPA_STATUS_LABEL);
     const meetingRows: CountRow[] = [
-      { label: 'Accepted', count: attendeeRows.filter((a) => a.morbidit_meetingacceptance === true).length },
-      { label: 'Rejected', count: attendeeRows.filter((a) => a.morbidit_meetingacceptance === false).length },
+      { label: 'Scheduled', count: total - meetingsPending },
       { label: 'Pending', count: meetingsPending },
     ];
 
@@ -466,7 +467,7 @@ export default function Dashboard() {
 
           <div className="dash-sub-grid">
             <BarSection title="CAPA Action Status" icon="clipboardList" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
-            <BarSection title="Meeting Acceptance" icon="calendarCheck" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
+            <BarSection title="Meeting Status" icon="calendarCheck" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
           </div>
         </>
       )}

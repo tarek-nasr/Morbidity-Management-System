@@ -132,20 +132,17 @@ export function exportCaseReport(state: CaseState): void {
   sectionHeader('Meeting Scheduling');
   kvRow([
     ['Department Involved', at.morbidit_departmentinvolved],
-    ['Meeting Acceptance', boolLabel(at.morbidit_meetingacceptance)],
+    ['Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting)],
   ]);
-  if (at.morbidit_meetingacceptance === true) {
-    kv('Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting));
-    kvRow([
-      ['Medical Director Invitation', labelOf(INVITATION, at.morbidit_medicaldirectorinvitation)],
-      ['Clinical Coordinator Invitation', labelOf(INVITATION, at.morbidit_clinicalcoordinatorinvitation)],
-    ]);
-    kvRow([
-      ['Clinical Governance Invitation', labelOf(INVITATION, at.morbidit_clinicalgovernanceinvitation)],
-      ['Quality Team Invitation', labelOf(INVITATION, at.morbidit_qualityteeminvitation)],
-    ]);
-    kv('Treating Physician Invitation', labelOf(INVITATION, at.morbidit_treatingphysicianinvitation));
-  }
+  kvRow([
+    ['Medical Director Invitation', labelOf(INVITATION, at.morbidit_medicaldirectorinvitation)],
+    ['Clinical Coordinator Invitation', labelOf(INVITATION, at.morbidit_clinicalcoordinatorinvitation)],
+  ]);
+  kvRow([
+    ['Clinical Governance Invitation', labelOf(INVITATION, at.morbidit_clinicalgovernanceinvitation)],
+    ['Quality Team Invitation', labelOf(INVITATION, at.morbidit_qualityteeminvitation)],
+  ]);
+  kv('Treating Physician Invitation', labelOf(INVITATION, at.morbidit_treatingphysicianinvitation));
   if (at.morbidit_schedullingnote) kv('Scheduling Note', at.morbidit_schedullingnote);
 
   sectionHeader('Case Scenario');

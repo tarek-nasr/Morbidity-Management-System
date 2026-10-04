@@ -101,7 +101,6 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
       'Reason for Investigation': c.morbidit_reasonforinvestigation || '',
       'Case Submitted': fmtDateTime(c.createdon),
       'Meeting: Department Involved': at?.morbidit_departmentinvolved || '',
-      'Meeting: Acceptance': boolLabel(at?.morbidit_meetingacceptance),
       'Meeting: Scheduled Date/Time': fmtDateTime(at?.morbidit_schedulemeeting),
       'Meeting: Scheduling Note': at?.morbidit_schedullingnote || '',
       'Meeting: Medical Director Invitation': labelOf(INVITATION, Number(at?.morbidit_medicaldirectorinvitation)),

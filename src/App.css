@@ -201,6 +201,9 @@ svg.icon.icon-spin{animation:spin .8s linear infinite;}
 .search-input:focus{border-color:var(--brand-gold);box-shadow:0 0 0 3px rgba(165,132,91,.12);}
 .trigger-cell{font-size:11px;color:var(--text-body);}
 .trigger-more{font-size:9px;color:var(--muted);}
+.ov-live{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px;font:600 11px var(--sans);color:var(--muted);}
+.ov-live-dot{width:8px;height:8px;border-radius:50%;background:var(--brand-green);animation:ovPulse 2s ease-in-out infinite;}
+@keyframes ovPulse{0%,100%{opacity:1}50%{opacity:.35}}
 .ov-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
 .ov-card{border:1px solid var(--border);border-radius:var(--r-md);padding:14px 16px;background:#fff;}
 .ov-lbl{font:700 10px var(--sans);text-transform:uppercase;letter-spacing:.7px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-bottom:6px;}

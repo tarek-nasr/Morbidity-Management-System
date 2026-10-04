@@ -31,14 +31,14 @@ export interface CaseState {
 
 export type TabId = 'overview' | 'meeting' | 'scenario' | 'peer' | 'appraisal' | 'mai' | 'capa';
 
-export const TABS: { id: TabId; label: string; gated: boolean }[] = [
-  { id: 'overview', label: 'Overview', gated: false },
-  { id: 'meeting', label: 'Meeting Scheduling', gated: false },
-  { id: 'scenario', label: 'Case Scenario', gated: true },
-  { id: 'peer', label: 'Peer Review', gated: true },
-  { id: 'appraisal', label: 'Clinical Appraisal', gated: true },
-  { id: 'mai', label: 'MAI Scoring', gated: true },
-  { id: 'capa', label: 'CAPA', gated: true },
+export const TABS: { id: TabId; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'meeting', label: 'Meeting Scheduling' },
+  { id: 'scenario', label: 'Case Scenario' },
+  { id: 'peer', label: 'Peer Review' },
+  { id: 'appraisal', label: 'Clinical Appraisal' },
+  { id: 'mai', label: 'MAI Scoring' },
+  { id: 'capa', label: 'CAPA' },
 ];
 
 export function has(v: unknown): boolean {

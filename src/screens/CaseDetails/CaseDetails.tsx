@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Morbidit_morbidityattendees } from '../../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_casescenariosModel';
 import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
@@ -34,6 +34,9 @@ import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
 import { CapaActionModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { exportCaseReport } from './pdfExport';
+
+/** How often the Overview tab re-fetches the case while it is open and the page is visible. */
+const OVERVIEW_REFRESH_MS = 15000;
 
 interface Props {
   caseId: string;
@@ -86,16 +89,37 @@ export default function CaseDetails({ caseId, onBack }: Props) {
   const [state, setState] = useState<CaseState | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [exporting, setExporting] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshInFlight = useRef(false);
 
   async function load() {
     setLoading(true);
     try {
       const s = await loadCaseState(caseId);
       setState(s);
+      setLastUpdated(new Date());
     } catch (e) {
       toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
     } finally {
       setLoading(false);
+    }
+  }
+
+  /** Background re-fetch for the Overview tab: no full-page spinner, and errors are silent unless triggered manually. */
+  async function refresh(manual = false) {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    setRefreshing(true);
+    try {
+      const s = await loadCaseState(caseId);
+      if (s) setState(s);
+      setLastUpdated(new Date());
+    } catch (e) {
+      if (manual) toast('Refresh failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      refreshInFlight.current = false;
+      setRefreshing(false);
     }
   }
 
@@ -104,17 +128,33 @@ export default function CaseDetails({ caseId, onBack }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId]);
 
-  const unlocked = state?.attendee?.morbidit_meetingacceptance === true;
+  // Keep the Overview tab live: refresh on entering it, poll while it is open, and catch up when the window regains focus.
+  // Other tabs are excluded so background updates never clobber in-progress edits.
+  useEffect(() => {
+    if (activeTab !== 'overview' || loading) return;
+    if (!lastUpdated || Date.now() - lastUpdated.getTime() > 5000) refresh();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, OVERVIEW_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, loading, caseId]);
 
   function isComplete(tab: TabId): boolean {
     if (!state) return false;
     if (tab === 'meeting') {
       const a = state.attendee;
       if (!a) return false;
-      if (!has(a.morbidit_departmentinvolved)) return false;
-      if (a.morbidit_meetingacceptance !== true && a.morbidit_meetingacceptance !== false) return false;
-      if (a.morbidit_meetingacceptance === true && !has(a.morbidit_schedulemeeting)) return false;
-      return true;
+      return has(a.morbidit_departmentinvolved) && has(a.morbidit_schedulemeeting);
     }
     if (tab === 'scenario') return !!(state.scenario && has(state.scenario.morbidit_admissiontimelinechronological));
     if (tab === 'peer') {
@@ -163,15 +203,6 @@ export default function CaseDetails({ caseId, onBack }: Props) {
       return !!(state.capa && has(state.capa.morbidit_committeedecisionsagreedactions));
     }
     return false;
-  }
-
-  function selectTab(id: TabId) {
-    const tab = TABS.find((t) => t.id === id);
-    if (tab?.gated && !unlocked) {
-      toast('Tab locked', 'Confirm the meeting (acceptance = Yes + scheduled date) to unlock this tab.', 'info');
-      return;
-    }
-    setActiveTab(id);
   }
 
   async function handleExport() {
@@ -239,16 +270,9 @@ export default function CaseDetails({ caseId, onBack }: Props) {
 
       <div className="tabs">
         {TABS.map((t) => {
-          const locked = t.gated && !unlocked;
-          const complete = !locked && t.id !== 'overview' && isComplete(t.id);
+          const complete = t.id !== 'overview' && isComplete(t.id);
           return (
-            <button key={t.id} className={'tab' + (t.id === activeTab ? ' active' : '') + (locked ? ' locked' : '')} onClick={() => selectTab(t.id)}>
-              {locked ? (
-                <svg className="icon" viewBox="0 0 24 24">
-                  <rect x="3" y="11" width="18" height="11" rx="2" />
-                  <path d="M7 11V7a5 5 0 0110 0v4" />
-                </svg>
-              ) : null}
+            <button key={t.id} className={'tab' + (t.id === activeTab ? ' active' : '')} onClick={() => setActiveTab(t.id)}>
               {t.label}
               {complete ? (
                 <span className="tab-check" title="Section complete and saved">
@@ -262,7 +286,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         })}
       </div>
 
-      {activeTab === 'overview' && <OverviewPanel state={state} />}
+      {activeTab === 'overview' && <OverviewPanel state={state} lastUpdated={lastUpdated} refreshing={refreshing} onRefresh={() => refresh(true)} />}
       {activeTab === 'meeting' && (
         <MeetingPanel
           caseId={caseId}
@@ -292,7 +316,17 @@ export default function CaseDetails({ caseId, onBack }: Props) {
 }
 
 // ============================ OVERVIEW ============================
-function OverviewPanel({ state }: { state: CaseState }) {
+function OverviewPanel({
+  state,
+  lastUpdated,
+  refreshing,
+  onRefresh,
+}: {
+  state: CaseState;
+  lastUpdated: Date | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
   const p = state.patient;
   const sev = state.mai?.morbidit_severityofmorbiditys != null ? SEVERITY_META.find((m) => m[0] === state.mai!.morbidit_severityofmorbiditys)?.[2] : null;
   const soi = state.mai?.morbidit_totalsoiscore;
@@ -311,6 +345,13 @@ function OverviewPanel({ state }: { state: CaseState }) {
   }
   return (
     <div className="panel active">
+      <div className="ov-live">
+        <span className="ov-live-dot" />
+        Live{lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}
+        <button className="btn btn-outline btn-sm" onClick={onRefresh} disabled={refreshing} title="Refresh now">
+          <Icon name="refresh" spin={refreshing} /> {refreshing ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </div>
       <div className="ov-grid">
         {card('doctor', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
         {card('eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
@@ -327,7 +368,6 @@ function OverviewPanel({ state }: { state: CaseState }) {
 function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee: Morbidit_morbidityattendees | null; onSaved: (a: Morbidit_morbidityattendees) => void }) {
   const { toast } = useToast();
   const [dept, setDept] = useState(attendee?.morbidit_departmentinvolved || '');
-  const [accepted, setAccepted] = useState<boolean | null | undefined>(attendee?.morbidit_meetingacceptance);
   const [note, setNote] = useState(attendee?.morbidit_schedullingnote || '');
   const [schedule, setSchedule] = useState(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
   const [inv, setInv] = useState({
@@ -344,7 +384,6 @@ function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee:
 
   useEffect(() => {
     setDept(attendee?.morbidit_departmentinvolved || '');
-    setAccepted(attendee?.morbidit_meetingacceptance);
     setNote(attendee?.morbidit_schedullingnote || '');
     setSchedule(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
     setInv({
@@ -366,7 +405,7 @@ function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee:
   async function save() {
     const missing: string[] = [];
     if (!dept.trim()) missing.push('Department Involved');
-    if (accepted === true && !schedule) missing.push('Schedule Meeting (Date & Time)');
+    if (!schedule) missing.push('Schedule Meeting (Date & Time)');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       setFeedback(`Required: ${missing.join('; ')}`);
@@ -377,9 +416,8 @@ function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee:
     try {
       const data: Record<string, unknown> = {
         morbidit_departmentinvolved: dept.trim(),
-        morbidit_meetingacceptance: accepted ?? null,
         morbidit_schedullingnote: note.trim() || null,
-        morbidit_schedulemeeting: accepted === true && schedule ? new Date(schedule).toISOString() : null,
+        morbidit_schedulemeeting: schedule ? new Date(schedule).toISOString() : null,
         morbidit_medicaldirectorinvitation: inv.md !== '' ? parseInt(inv.md, 10) : null,
         morbidit_clinicalcoordinatorinvitation: inv.cc !== '' ? parseInt(inv.cc, 10) : null,
         morbidit_clinicalgovernanceinvitation: inv.cg !== '' ? parseInt(inv.cg, 10) : null,
@@ -441,85 +479,65 @@ function MeetingPanel({ caseId, attendee, onSaved }: { caseId: string; attendee:
               }}
             />
           </div>
-          <div className="field">
-            <label className="field-lbl">Meeting Acceptance</label>
-            <BoolToggle
-              value={accepted}
-              onChange={(v) => {
-                setAccepted(v);
-                markDirty();
-              }}
-            />
-          </div>
-          <div className="field full">
-            <label className="field-lbl">Scheduling Note</label>
-            <textarea
-              className="field-input"
-              rows={2}
-              maxLength={2000}
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-                markDirty();
-              }}
-            />
-          </div>
         </div>
-        {accepted === false && (
-          <div className="lock-banner">
-            <svg className="icon" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            Meeting was not accepted — the workflow stops here. Later tabs remain locked.
+        <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
+          <div className="field" style={{ maxWidth: 340 }}>
+            <label className="field-lbl">
+              Schedule Meeting (Date &amp; Time) <span className="nr-required">*</span>
+            </label>
+            <input
+              className="field-input"
+              type="datetime-local"
+              min={minDeadlineDate() + 'T00:00'}
+              value={schedule}
+              onChange={(e) => {
+                setSchedule(e.target.value);
+                markDirty();
+              }}
+            />
           </div>
-        )}
-        {accepted === true && (
-          <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
-            <div className="field" style={{ maxWidth: 340 }}>
-              <label className="field-lbl">
-                Schedule Meeting (Date &amp; Time) <span className="nr-required">*</span>
-              </label>
-              <input
+          <div className="section-sub" style={{ marginTop: 6 }}>
+            Invitation status
+          </div>
+          <div className="form-grid">
+            {(
+              [
+                ['md', 'Medical Director Invitation'],
+                ['cc', 'Clinical Coordinator Invitation'],
+                ['cg', 'Clinical Governance Invitation'],
+                ['qt', 'Quality Team Invitation'],
+                ['tp', 'Treating Physician Invitation'],
+              ] as [keyof typeof inv, string][]
+            ).map(([key, label]) => (
+              <div className="field" key={key}>
+                <label className="field-lbl">{label}</label>
+                <Select
+                  value={inv[key]}
+                  onChange={(v) => {
+                    setInv((cur) => ({ ...cur, [key]: v }));
+                    markDirty();
+                  }}
+                  options={INVITATION}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="form-grid">
+            <div className="field full">
+              <label className="field-lbl">Scheduling Note</label>
+              <textarea
                 className="field-input"
-                type="datetime-local"
-                min={minDeadlineDate() + 'T00:00'}
-                value={schedule}
+                rows={2}
+                maxLength={2000}
+                value={note}
                 onChange={(e) => {
-                  setSchedule(e.target.value);
+                  setNote(e.target.value);
                   markDirty();
                 }}
               />
             </div>
-            <div className="section-sub" style={{ marginTop: 6 }}>
-              Invitation status
-            </div>
-            <div className="form-grid">
-              {(
-                [
-                  ['md', 'Medical Director Invitation'],
-                  ['cc', 'Clinical Coordinator Invitation'],
-                  ['cg', 'Clinical Governance Invitation'],
-                  ['qt', 'Quality Team Invitation'],
-                  ['tp', 'Treating Physician Invitation'],
-                ] as [keyof typeof inv, string][]
-              ).map(([key, label]) => (
-                <div className="field" key={key}>
-                  <label className="field-lbl">{label}</label>
-                  <Select
-                    value={inv[key]}
-                    onChange={(v) => {
-                      setInv((cur) => ({ ...cur, [key]: v }));
-                      markDirty();
-                    }}
-                    options={INVITATION}
-                  />
-                </div>
-              ))}
-            </div>
           </div>
-        )}
+        </div>
         <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
       </div>
     </div>
