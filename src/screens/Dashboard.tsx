@@ -137,6 +137,7 @@ export default function Dashboard() {
   const [bu, setBu] = useState<string[]>([]);
   const [specialty, setSpecialty] = useState<string[]>([]);
   const [diagnosis, setDiagnosis] = useState<string[]>([]);
+  const [doctor, setDoctor] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
@@ -187,6 +188,11 @@ export default function Dashboard() {
     Object.values(patients).forEach((p) => p.ipd_mainspecialty && seen.add(p.ipd_mainspecialty));
     return Array.from(seen).sort();
   }, [patients]);
+  const doctorOptions = useMemo(() => {
+    const seen = new Set<string>();
+    Object.values(patients).forEach((p) => p.ipd_doctorname && seen.add(p.ipd_doctorname));
+    return Array.from(seen).sort();
+  }, [patients]);
   const diagnosisOptions = useMemo(() => {
     const seen = new Set<string>();
     Object.values(patients).forEach((p) => splitDiagnoses(p.ipd_diagnosis).forEach((d) => seen.add(d)));
@@ -203,6 +209,7 @@ export default function Dashboard() {
       const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
       if (bu.length && !bu.includes(p?.ipd_bu || '')) return false;
       if (specialty.length && !specialty.includes(p?.ipd_mainspecialty || '')) return false;
+      if (doctor.length && !doctor.includes(p?.ipd_doctorname || '')) return false;
       if (diagnosis.length) {
         const caseDiags = splitDiagnoses(p?.ipd_diagnosis);
         if (!diagnosis.some((d) => caseDiags.includes(d))) return false;
@@ -220,7 +227,7 @@ export default function Dashboard() {
       }
       return true;
     });
-  }, [cases, patients, typeFilter, bu, specialty, diagnosis, dateFrom, dateTo]);
+  }, [cases, patients, typeFilter, bu, specialty, doctor, diagnosis, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
     const caseIds = new Set(filteredCases.map((c) => c.morbidit_morbiditycaseid));
@@ -320,6 +327,7 @@ export default function Dashboard() {
   function clearFilters() {
     setBu([]);
     setSpecialty([]);
+    setDoctor([]);
     setDiagnosis([]);
     setDateFrom('');
     setDateTo('');
@@ -359,6 +367,10 @@ export default function Dashboard() {
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Specialty</label>
           <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} searchable />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+          <label className="field-lbl">Doctor</label>
+          <MultiSelect placeholder="All Doctors" options={doctorOptions} selected={doctor} onChange={setDoctor} searchable />
         </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Diagnosis</label>

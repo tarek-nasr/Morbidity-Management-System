@@ -10,7 +10,7 @@ interface MultiSelectProps {
   searchable?: boolean;
 }
 
-/** Checkbox multi-select dropdown used for BU/Specialty/Diagnosis filters. */
+/** Checkbox multi-select dropdown used for BU/Specialty/Doctor/Diagnosis filters. */
 export default function MultiSelect({ placeholder, options, selected, onChange, searchable }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');

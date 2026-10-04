@@ -29,6 +29,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   const [bu, setBu] = useState<string[]>([]);
   const [specialty, setSpecialty] = useState<string[]>([]);
   const [diagnosis, setDiagnosis] = useState<string[]>([]);
+  const [doctor, setDoctor] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -64,6 +65,11 @@ export default function Registry({ onOpenCase, onNew }: Props) {
     Object.values(patients).forEach((p) => p.ipd_mainspecialty && seen.add(p.ipd_mainspecialty));
     return Array.from(seen).sort();
   }, [patients]);
+  const doctorOptions = useMemo(() => {
+    const seen = new Set<string>();
+    Object.values(patients).forEach((p) => p.ipd_doctorname && seen.add(p.ipd_doctorname));
+    return Array.from(seen).sort();
+  }, [patients]);
   const diagnosisOptions = useMemo(() => {
     const seen = new Set<string>();
     Object.values(patients).forEach((p) => splitDiagnoses(p.ipd_diagnosis).forEach((d) => seen.add(d)));
@@ -81,6 +87,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
       const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
       if (bu.length && !bu.includes(p?.ipd_bu || '')) return false;
       if (specialty.length && !specialty.includes(p?.ipd_mainspecialty || '')) return false;
+      if (doctor.length && !doctor.includes(p?.ipd_doctorname || '')) return false;
       if (diagnosis.length) {
         const caseDiags = splitDiagnoses(p?.ipd_diagnosis);
         if (!diagnosis.some((d) => caseDiags.includes(d))) return false;
@@ -103,7 +110,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
       } ${peerName}`.toLowerCase();
       return hay.includes(s);
     });
-  }, [cases, patients, peerNames, typeFilter, bu, specialty, diagnosis, dateFrom, dateTo, search]);
+  }, [cases, patients, peerNames, typeFilter, bu, specialty, doctor, diagnosis, dateFrom, dateTo, search]);
 
   const total = cases.length;
   const review = cases.filter((c) => c.morbidit_typeofinvestigation === 415920000).length;
@@ -125,6 +132,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   function clearFilters() {
     setBu([]);
     setSpecialty([]);
+    setDoctor([]);
     setDiagnosis([]);
     setDateFrom('');
     setDateTo('');
@@ -194,6 +202,10 @@ export default function Registry({ onOpenCase, onNew }: Props) {
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Specialty</label>
           <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} searchable />
+        </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+          <label className="field-lbl">Doctor</label>
+          <MultiSelect placeholder="All Doctors" options={doctorOptions} selected={doctor} onChange={setDoctor} searchable />
         </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
           <label className="field-lbl">Diagnosis</label>
