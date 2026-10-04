@@ -3,7 +3,7 @@ import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { Morbidit_morbiditycasesService } from '../generated/services/Morbidit_morbiditycasesService';
 import { getPatientById, searchPatients, type SearchScope } from '../lib/patients';
 import { fmtDate } from '../lib/format';
-import { TRIGGER_GROUPS } from '../lib/optionSets';
+import { CASE_REVIEW_CRITERIA, TRIGGER_GROUPS } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
 import Icon from '../components/Icon';
 
@@ -23,13 +23,15 @@ export default function NewRequest({ caseId, onDone }: Props) {
   const [patient, setPatient] = useState<Ipd_visits | null>(null);
   const [investigationType, setInvestigationType] = useState<InvestigationType | null>(null);
   const [triggers, setTriggers] = useState<number[]>([]);
+  const [criteria, setCriteria] = useState<number[]>([]);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [viewingExisting, setViewingExisting] = useState(false);
-  const [original, setOriginal] = useState<{ investigationType: number | null; triggers: string; reason: string }>({
+  const [original, setOriginal] = useState<{ investigationType: number | null; triggers: string; criteria: string; reason: string }>({
     investigationType: null,
     triggers: '',
+    criteria: '',
     reason: '',
   });
 
@@ -38,7 +40,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
     (async () => {
       try {
         const res = await Morbidit_morbiditycasesService.get(caseId, {
-          select: ['morbidit_typeofinvestigation', 'morbidit_morbiditytrigger', 'morbidit_reasonforinvestigation', '_morbidit_patient_value'],
+          select: ['morbidit_typeofinvestigation', 'morbidit_morbiditytrigger', 'morbidit_casereviewcriteria', 'morbidit_reasonforinvestigation', '_morbidit_patient_value'],
         });
         const rec = res.data;
         if (!rec) return;
@@ -47,11 +49,19 @@ export default function NewRequest({ caseId, onDone }: Props) {
           setPatient(p);
         }
         const trig = (rec.morbidit_morbiditytrigger || []).map((v) => parseInt(String(v), 10));
+        const crit = (rec.morbidit_casereviewcriteria || []).map((v) => parseInt(String(v), 10));
         setInvestigationType((rec.morbidit_typeofinvestigation as InvestigationType) ?? null);
         setTriggers(trig);
+        setCriteria(crit);
         setReason(rec.morbidit_reasonforinvestigation || '');
         const sortedTrig = trig.slice().sort((a, b) => a - b).join(',');
-        setOriginal({ investigationType: rec.morbidit_typeofinvestigation ?? null, triggers: sortedTrig, reason: (rec.morbidit_reasonforinvestigation || '').trim() });
+        const sortedCrit = crit.slice().sort((a, b) => a - b).join(',');
+        setOriginal({
+          investigationType: rec.morbidit_typeofinvestigation ?? null,
+          triggers: sortedTrig,
+          criteria: sortedCrit,
+          reason: (rec.morbidit_reasonforinvestigation || '').trim(),
+        });
         setViewingExisting(true);
       } catch (e) {
         toast('Load failed', e instanceof Error ? e.message : String(e), 'alert');
@@ -81,6 +91,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
     setResults([]);
     setInvestigationType(null);
     setTriggers([]);
+    setCriteria([]);
   }
 
   function clearPatient() {
@@ -89,12 +100,17 @@ export default function NewRequest({ caseId, onDone }: Props) {
     setTerm('');
     setInvestigationType(null);
     setTriggers([]);
+    setCriteria([]);
     setReason('');
     setViewingExisting(false);
   }
 
   function toggleTrigger(v: number) {
     setTriggers((cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
+  }
+
+  function toggleCriterion(v: number) {
+    setCriteria((cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
   }
 
   const hasChanged = useMemo(() => {
@@ -104,16 +120,21 @@ export default function NewRequest({ caseId, onDone }: Props) {
       const cur = triggers.slice().sort((a, b) => a - b).join(',');
       if (cur !== original.triggers) return true;
     }
+    if (investigationType === 415920000) {
+      const cur = criteria.slice().sort((a, b) => a - b).join(',');
+      if (cur !== original.criteria) return true;
+    }
     if (reason.trim() !== original.reason) return true;
     return false;
-  }, [viewingExisting, investigationType, triggers, reason, original]);
+  }, [viewingExisting, investigationType, triggers, criteria, reason, original]);
 
   const canSubmit = useMemo(() => {
     let ok = !!patient && investigationType !== null;
     if (ok && investigationType === 415920001) ok = triggers.length > 0;
+    if (ok && investigationType === 415920000) ok = criteria.length > 0;
     if (viewingExisting) ok = ok && hasChanged;
     return ok;
-  }, [patient, investigationType, triggers, viewingExisting, hasChanged]);
+  }, [patient, investigationType, triggers, criteria, viewingExisting, hasChanged]);
 
   async function handleSubmit() {
     if (submitting || !patient || investigationType === null) return;
@@ -126,6 +147,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
       const data: Record<string, unknown> = {
         morbidit_typeofinvestigation: investigationType,
         morbidit_morbiditytrigger: investigationType === 415920001 && triggers.length ? triggers.map(String) : [],
+        morbidit_casereviewcriteria: investigationType === 415920000 && criteria.length ? criteria.map(String) : [],
         morbidit_reasonforinvestigation: reason.trim() || null,
       };
 
@@ -291,7 +313,9 @@ export default function NewRequest({ caseId, onDone }: Props) {
               <Icon name="clipboardCheck" className="nr-card-icon" />
               <span className="nr-card-title">Type of Investigation</span>
             </div>
-            <p className="nr-card-desc">Select the type of investigation for this submission. Trigger selection is only required for a Morbidity Review.</p>
+            <p className="nr-card-desc">
+              Select the type of investigation for this submission. Case Review requires review criteria; Morbidity Review requires triggers.
+            </p>
             <div className="nr-yes-no">
               <button
                 className={'nr-yn-btn nr-yn-yes' + (investigationType === 415920000 ? ' active' : '')}
@@ -304,13 +328,45 @@ export default function NewRequest({ caseId, onDone }: Props) {
               </button>
               <button
                 className={'nr-yn-btn nr-yn-no' + (investigationType === 415920001 ? ' active' : '')}
-                onClick={() => setInvestigationType(415920001)}
+                onClick={() => {
+                  setInvestigationType(415920001);
+                  setCriteria([]);
+                }}
               >
                 Morbidity Review
               </button>
               <span className="nr-yn-hint">{investigationType === 415920000 ? 'Trigger selection is not required for a Case Review.' : ''}</span>
             </div>
           </div>
+
+          {investigationType === 415920000 && (
+            <div className="nr-card">
+              <div className="nr-card-header">
+                <Icon name="clipboardCheck" className="nr-card-icon" />
+                <span className="nr-card-title">Case Review Criteria</span>
+              </div>
+              <p className="nr-card-desc">Select all applicable criteria. At least one is required.</p>
+              <div className="tg-group tg-sp">
+                <div className="tg-head">
+                  <div className="tg-head-left">
+                    <span className="tg-dot" />
+                    <span className="tg-title">Case Review Criteria</span>
+                  </div>
+                  <span className="tg-count">
+                    {criteria.length}/{CASE_REVIEW_CRITERIA.length} selected
+                  </span>
+                </div>
+                <div className="tg-items">
+                  {CASE_REVIEW_CRITERIA.map((it) => (
+                    <label className="tg-item" key={it.v}>
+                      <input type="checkbox" checked={criteria.includes(it.v)} onChange={() => toggleCriterion(it.v)} />
+                      <span className="tg-item-label">{it.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {investigationType === 415920001 && (
             <div className="nr-card">

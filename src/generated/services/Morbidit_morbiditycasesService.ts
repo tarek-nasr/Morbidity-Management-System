@@ -16,7 +16,7 @@ export class Morbidit_morbiditycasesService {
   private static readonly dataSourceName = 'morbidit_morbiditycases';
 
   private static readonly client = getClient(dataSourcesInfo);
-  private static readonly multiSelectPicklistFields = ['morbidit_morbiditytrigger'] as const;
+  private static readonly multiSelectPicklistFields = ['morbidit_casereviewcriteria', 'morbidit_morbiditytrigger'] as const;
 
   public static async create(record: Omit<Morbidit_morbiditycasesBase, 'morbidit_morbiditycaseid'>): Promise<IOperationResult<Morbidit_morbiditycases>> {
     const result = await Morbidit_morbiditycasesService.client.createRecordAsync<Record<string, unknown>, Morbidit_morbiditycases>(

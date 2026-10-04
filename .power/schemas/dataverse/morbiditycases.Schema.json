@@ -141,6 +141,67 @@
           "required": true,
           "maxLength": 100
         },
+        "morbidit_casereviewcriteria": {
+          "type": "string",
+          "title": "Case Review Criteria",
+          "x-ms-dataverse-attribute": "morbidit_casereviewcriteria",
+          "x-ms-dataverse-type": "MultiSelectPicklistType",
+          "x-ms-schema-name": "morbidit_CaseReviewCriteria",
+          "enum": [
+            "Patient Safety Events with Moderate Harm",
+            "Major Policy/Protocol Deviation",
+            "Significant Diagnostic/Treatment Delay",
+            "Repeated Similar Variances",
+            "Confirmed transfusion reactions",
+            "Significant anesthesia and sedation events that cause harm or have potential to cause harm to a patient",
+            "Significant differences between pre and post-operative diagnosis, including pathology findings.",
+            "Significant adverse drug reactions that cause harm or have the potential to cause harm to a patient.",
+            "Significant medication errors that cause harm or have the potential to cause harm to a patient.",
+            "Pulmonary embolism or deep venous thrombosis developed due to missing appropriate thromboprophylaxis treatment and improper VTE assessment risk.",
+            "High-Risk Near Misses",
+            "Others"
+          ],
+          "x-ms-enum-values": [
+            415920000,
+            415920001,
+            415920002,
+            415920003,
+            415920004,
+            415920005,
+            415920006,
+            415920007,
+            415920008,
+            415920009,
+            415920010,
+            415920011
+          ],
+          "Color": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "x-ms-optionsetmetadataid": "7b109bb6-cfbf-f111-aaaf-00224882d001",
+          "x-ms-isGlobal": true,
+          "x-ms-optionsetdisplayname": "Case Review Criteria",
+          "x-ms-optionSetType": "Picklist"
+        },
+        "morbidit_casereviewcriterianame": {
+          "type": "string",
+          "title": "morbidit_casereviewcriterianame",
+          "x-ms-dataverse-attribute": "morbidit_casereviewcriterianame",
+          "x-ms-dataverse-type": "VirtualType",
+          "x-ms-schema-name": "morbidit_casereviewcriteriaName",
+          "x-ms-read-only": true
+        },
         "morbidit_morbiditycaseid": {
           "type": "string",
           "title": "Morbidity Case",

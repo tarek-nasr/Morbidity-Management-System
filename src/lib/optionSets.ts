@@ -1,3 +1,5 @@
+import { Morbidit_morbiditycasesmorbidit_casereviewcriteria } from '../generated/models/Morbidit_morbiditycasesModel';
+
 export type OptSet = [number, string][];
 
 export const INVITATION: OptSet = [
@@ -192,3 +194,9 @@ export function labelOf(arr: OptSet, val: number | null | undefined): string {
 export function boolLabel(v: boolean | null | undefined): string {
   return v === true ? 'Yes' : v === false ? 'No' : '—';
 }
+
+/** Case Review Criteria (global choice morbidit_casereviewcriteria), required when Type of Investigation is Case Review. */
+export const CASE_REVIEW_CRITERIA: { v: number; label: string }[] = Object.entries(Morbidit_morbiditycasesmorbidit_casereviewcriteria).map(([v, label]) => ({
+  v: Number(v),
+  label,
+}));
