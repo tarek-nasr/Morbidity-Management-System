@@ -10,12 +10,16 @@ import type { Morbidit_morbiditypitfallses } from '../../generated/models/Morbid
 import type { Morbidit_physicianfeedbacks } from '../../generated/models/Morbidit_physicianfeedbacksModel';
 import type { Morbidit_additionalremarks } from '../../generated/models/Morbidit_additionalremarksModel';
 import type { Ipd_visits } from '../../generated/models/Ipd_visitsModel';
+import type { Morbidit_morbidityattendee_specialtieses } from '../../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
+import type { Morbidit_morbidityattendee_departments } from '../../generated/models/Morbidit_morbidityattendee_departmentsModel';
 
 export interface CaseState {
   caseId: string;
   caseRec: Morbidit_morbiditycases | null;
   patient: Ipd_visits | null;
   attendee: Morbidit_morbidityattendees | null;
+  meetingSpecialties: Morbidit_morbidityattendee_specialtieses[];
+  meetingDepartments: Morbidit_morbidityattendee_departments[];
   scenario: Morbidit_casescenarios | null;
   peer: Morbidit_peerreviews | null;
   appraisal: Morbidit_clinicalappraisals | null;

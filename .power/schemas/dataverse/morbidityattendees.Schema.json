@@ -209,14 +209,6 @@
           "x-ms-schema-name": "morbidit_clinicalgovernanceinvitationName",
           "x-ms-read-only": true
         },
-        "morbidit_departmentinvolved": {
-          "type": "string",
-          "title": "Department Involved",
-          "x-ms-dataverse-attribute": "morbidit_departmentinvolved",
-          "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "morbidit_DepartmentInvolved",
-          "maxLength": 2000
-        },
         "morbidit_medicaldirectorinvitation": {
           "type": "string",
           "title": "Medical Director Invitation ",
@@ -249,37 +241,6 @@
           "x-ms-dataverse-attribute": "morbidit_medicaldirectorinvitationname",
           "x-ms-dataverse-type": "VirtualType",
           "x-ms-schema-name": "morbidit_medicaldirectorinvitationName",
-          "x-ms-read-only": true
-        },
-        "morbidit_meetingacceptance": {
-          "type": "string",
-          "title": "Meeting Acceptance",
-          "x-ms-dataverse-attribute": "morbidit_meetingacceptance",
-          "x-ms-dataverse-type": "BooleanType",
-          "x-ms-schema-name": "morbidit_MeetingAcceptance",
-          "enum": [
-            "No",
-            "Yes"
-          ],
-          "x-ms-enum-values": [
-            0,
-            1
-          ],
-          "Color": [
-            null,
-            null
-          ],
-          "x-ms-optionsetmetadataid": "ef3ecb8f-e46e-f111-ab0c-000d3ac2559d",
-          "x-ms-isGlobal": false,
-          "x-ms-optionsetdisplayname": "Meeting Acceptance",
-          "x-ms-optionSetType": "Boolean"
-        },
-        "morbidit_meetingacceptancename": {
-          "type": "string",
-          "title": "morbidit_meetingacceptancename",
-          "x-ms-dataverse-attribute": "morbidit_meetingacceptancename",
-          "x-ms-dataverse-type": "VirtualType",
-          "x-ms-schema-name": "morbidit_meetingacceptanceName",
           "x-ms-read-only": true
         },
         "morbidit_morbidityattendeeid": {

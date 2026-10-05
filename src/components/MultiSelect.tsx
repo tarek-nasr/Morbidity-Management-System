@@ -8,10 +8,12 @@ interface MultiSelectProps {
   onChange: (values: string[]) => void;
   /** Shows a search box at the top of the dropdown to filter long option lists (e.g. Specialty, Diagnosis). */
   searchable?: boolean;
+  /** Display names when option values are record ids (e.g. Dataverse lookups). Values without an entry show as-is. */
+  labels?: Record<string, string>;
 }
 
 /** Checkbox multi-select dropdown used for BU/Specialty/Doctor/Diagnosis filters. */
-export default function MultiSelect({ placeholder, options, selected, onChange, searchable }: MultiSelectProps) {
+export default function MultiSelect({ placeholder, options, selected, onChange, searchable, labels }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -35,7 +37,8 @@ export default function MultiSelect({ placeholder, options, selected, onChange, 
     }
   }, [open, searchable]);
 
-  const label = !selected.length ? placeholder : selected.length === 1 ? selected[0] : `${selected.length} selected`;
+  const nameOf = (v: string) => labels?.[v] ?? v;
+  const label = !selected.length ? placeholder : selected.length === 1 ? nameOf(selected[0]) : `${selected.length} selected`;
 
   function toggle(v: string) {
     if (selected.includes(v)) onChange(selected.filter((x) => x !== v));
@@ -43,7 +46,7 @@ export default function MultiSelect({ placeholder, options, selected, onChange, 
   }
 
   const q = query.trim().toLowerCase();
-  const filteredOptions = q ? options.filter((v) => v.toLowerCase().includes(q)) : options;
+  const filteredOptions = q ? options.filter((v) => nameOf(v).toLowerCase().includes(q)) : options;
 
   return (
     <div className="msel" ref={rootRef}>
@@ -75,7 +78,7 @@ export default function MultiSelect({ placeholder, options, selected, onChange, 
           filteredOptions.map((v) => (
             <label className="msel-item" key={v}>
               <input type="checkbox" checked={selected.includes(v)} onChange={() => toggle(v)} />
-              <span>{v}</span>
+              <span>{nameOf(v)}</span>
             </label>
           ))
         )}

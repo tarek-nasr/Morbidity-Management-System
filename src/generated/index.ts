@@ -6,6 +6,8 @@
 // Models
 export * as BusinessunitsModel from './models/BusinessunitsModel';
 export * as CommonModels from './models/CommonModels';
+export * as Cr603_chklst_departmentsesModel from './models/Cr603_chklst_departmentsesModel';
+export * as Crd04_specialtiesesModel from './models/Crd04_specialtiesesModel';
 export * as Ipd_visitsModel from './models/Ipd_visitsModel';
 export * as Morbidit_additionalremarksModel from './models/Morbidit_additionalremarksModel';
 export * as Morbidit_capaactionsesModel from './models/Morbidit_capaactionsesModel';
@@ -13,6 +15,8 @@ export * as Morbidit_capasModel from './models/Morbidit_capasModel';
 export * as Morbidit_casescenariosModel from './models/Morbidit_casescenariosModel';
 export * as Morbidit_clinicalappraisalsModel from './models/Morbidit_clinicalappraisalsModel';
 export * as Morbidit_maiscoringsModel from './models/Morbidit_maiscoringsModel';
+export * as Morbidit_morbidityattendee_departmentsModel from './models/Morbidit_morbidityattendee_departmentsModel';
+export * as Morbidit_morbidityattendee_specialtiesesModel from './models/Morbidit_morbidityattendee_specialtiesesModel';
 export * as Morbidit_morbidityattendeesModel from './models/Morbidit_morbidityattendeesModel';
 export * as Morbidit_morbiditycasesModel from './models/Morbidit_morbiditycasesModel';
 export * as Morbidit_morbiditypitfallsesModel from './models/Morbidit_morbiditypitfallsesModel';
@@ -23,6 +27,8 @@ export * as SystemusersModel from './models/SystemusersModel';
 
 // Services
 export * from './services/BusinessunitsService';
+export * from './services/Cr603_chklst_departmentsesService';
+export * from './services/Crd04_specialtiesesService';
 export * from './services/Ipd_visitsService';
 export * from './services/Morbidit_additionalremarksService';
 export * from './services/Morbidit_capaactionsesService';
@@ -30,6 +36,8 @@ export * from './services/Morbidit_capasService';
 export * from './services/Morbidit_casescenariosService';
 export * from './services/Morbidit_clinicalappraisalsService';
 export * from './services/Morbidit_maiscoringsService';
+export * from './services/Morbidit_morbidityattendee_departmentsService';
+export * from './services/Morbidit_morbidityattendee_specialtiesesService';
 export * from './services/Morbidit_morbidityattendeesService';
 export * from './services/Morbidit_morbiditycasesService';
 export * from './services/Morbidit_morbiditypitfallsesService';

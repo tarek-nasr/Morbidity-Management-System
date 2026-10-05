@@ -12,6 +12,20 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "cr603_chklst_departmentses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "cr603_chklst_departmentsid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "crd04_specialtieses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "crd04_specialtiesid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "ipd_visits": {
     "tableId": "",
     "version": "",
@@ -58,6 +72,20 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "morbidit_maiscoringid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "morbidit_morbidityattendee_departments": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_morbidityattendee_departmentid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "morbidit_morbidityattendee_specialtieses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_morbidityattendee_specialtiesid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },

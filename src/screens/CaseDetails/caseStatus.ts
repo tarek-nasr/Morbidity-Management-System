@@ -40,7 +40,7 @@ export function isTabComplete(state: CaseState, tab: TabId): boolean {
   if (tab === 'meeting') {
     const a = state.attendee;
     if (!a) return false;
-    return has(a.morbidit_departmentinvolved) && has(a.morbidit_schedulemeeting);
+    return has(a.morbidit_schedulemeeting);
   }
   if (tab === 'scenario') return !!(state.scenario && has(state.scenario.morbidit_admissiontimelinechronological));
   if (tab === 'peer') {

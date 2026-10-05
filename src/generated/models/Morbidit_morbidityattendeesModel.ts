@@ -47,9 +47,7 @@ export interface Morbidit_morbidityattendeesBase {
   importsequencenumber?: number;
   morbidit_clinicalcoordinatorinvitation?: Morbidit_morbidityattendeesmorbidit_clinicalcoordinatorinvitation;
   morbidit_clinicalgovernanceinvitation?: Morbidit_morbidityattendeesmorbidit_clinicalgovernanceinvitation;
-  morbidit_departmentinvolved?: string;
   morbidit_medicaldirectorinvitation?: Morbidit_morbidityattendeesmorbidit_medicaldirectorinvitation;
-  morbidit_meetingacceptance?: boolean;
   morbidit_morbidityattendeeid: string;
   "morbidit_MorbidityCase@odata.bind"?: string;
   morbidit_name: string;
@@ -78,7 +76,6 @@ export interface Morbidit_morbidityattendees extends Morbidit_morbidityattendees
   morbidit_clinicalcoordinatorinvitationname?: string;
   morbidit_clinicalgovernanceinvitationname?: string;
   morbidit_medicaldirectorinvitationname?: string;
-  morbidit_meetingacceptancename?: string;
   morbidit_morbiditycasename?: string;
   morbidit_qualityteeminvitationname?: string;
   morbidit_treatingphysicianinvitationname?: string;

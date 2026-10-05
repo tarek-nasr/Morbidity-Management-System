@@ -130,10 +130,9 @@ export function exportCaseReport(state: CaseState): void {
   if (c.morbidit_reasonforinvestigation) kv('Reason for Investigation', c.morbidit_reasonforinvestigation);
 
   sectionHeader('Meeting Scheduling');
-  kvRow([
-    ['Department Involved', at.morbidit_departmentinvolved],
-    ['Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting)],
-  ]);
+  kv('Specialties', state.meetingSpecialties.map((r) => r.morbidit_specialtiesname).filter(Boolean).join('; ') || '—');
+  kv('Departments', state.meetingDepartments.map((r) => r.morbidit_departmentname).filter(Boolean).join('; ') || '—');
+  kv('Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting));
   kvRow([
     ['Medical Director Invitation', labelOf(INVITATION, at.morbidit_medicaldirectorinvitation)],
     ['Clinical Coordinator Invitation', labelOf(INVITATION, at.morbidit_clinicalcoordinatorinvitation)],

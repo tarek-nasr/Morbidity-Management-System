@@ -88,6 +88,26 @@
           "entitySetName": "roles",
           "logicalName": "role",
           "isHidden": false
+        },
+        "morbidityattendee_departments": {
+          "entitySetName": "morbidit_morbidityattendee_departments",
+          "logicalName": "morbidit_morbidityattendee_department",
+          "isHidden": false
+        },
+        "morbidityattendee_specialties": {
+          "entitySetName": "morbidit_morbidityattendee_specialtieses",
+          "logicalName": "morbidit_morbidityattendee_specialties",
+          "isHidden": false
+        },
+        "specialties": {
+          "entitySetName": "crd04_specialtieses",
+          "logicalName": "crd04_specialties",
+          "isHidden": false
+        },
+        "departments": {
+          "entitySetName": "cr603_chklst_departmentses",
+          "logicalName": "cr603_chklst_departments",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""
