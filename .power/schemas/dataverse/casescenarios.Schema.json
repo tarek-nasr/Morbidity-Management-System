@@ -147,7 +147,7 @@
           "x-ms-dataverse-attribute": "morbidit_admissiontimelinechronological",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_AdmissionTimelineChronological",
-          "maxLength": 2000
+          "maxLength": 5000
         },
         "morbidit_casescenarioid": {
           "type": "string",
@@ -165,7 +165,7 @@
           "x-ms-dataverse-attribute": "morbidit_clinicaldecisionpoints",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_ClinicalDecisionPoints",
-          "maxLength": 2000
+          "maxLength": 5000
         },
         "morbidit_morbiditycase": {
           "type": "string",
@@ -199,7 +199,7 @@
           "x-ms-dataverse-attribute": "morbidit_summarynarrative",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_SummaryNarrative",
-          "maxLength": 2000
+          "maxLength": 5000
         },
         "overriddencreatedon": {
           "type": "string",

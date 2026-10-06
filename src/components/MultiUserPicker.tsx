@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { searchUsers, type UserLite } from "../lib/users";
-import Icon from "./Icon";
+import { useEffect, useRef, useState } from 'react';
+import { searchUsers, type UserLite } from '../lib/users';
+import Icon from './Icon';
 
 interface MultiUserPickerProps {
   selected: string[]; // selected user ids
   names: Record<string, string>; // display names for selected ids
   onChange: (ids: string[], names: Record<string, string>) => void;
   placeholder?: string;
+  chipIds?: string[]; // ids to show as tags under the field (defaults to all selected)
 }
 
 function initials(name: string): string {
@@ -14,18 +15,13 @@ function initials(name: string): string {
   return parts
     .slice(0, 2)
     .map((p) => p[0])
-    .join("")
+    .join('')
     .toUpperCase();
 }
 
-export default function MultiUserPicker({
-  selected,
-  names,
-  onChange,
-  placeholder,
-}: MultiUserPickerProps) {
+export default function MultiUserPicker({ selected, names, onChange, placeholder, chipIds = selected }: MultiUserPickerProps) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserLite[]>([]);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -37,7 +33,7 @@ export default function MultiUserPicker({
   function close() {
     if (timerRef.current) clearTimeout(timerRef.current);
     setOpen(false);
-    setQuery("");
+    setQuery('');
     setResults([]);
     setLoading(false);
     setExpanded(null);
@@ -45,11 +41,10 @@ export default function MultiUserPicker({
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node))
-        close();
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
     }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
   useEffect(() => {
@@ -92,30 +87,17 @@ export default function MultiUserPicker({
   }
 
   let body;
-  if (query.trim().length < 2)
-    body = (
-      <div className="msel-empty">Type at least 2 characters to search…</div>
-    );
+  if (query.trim().length < 2) body = <div className="msel-empty">Type at least 2 characters to search…</div>;
   else if (loading) body = <div className="msel-empty">Searching…</div>;
-  else if (!results.length)
-    body = <div className="msel-empty">No users match "{query.trim()}"</div>;
+  else if (!results.length) body = <div className="msel-empty">No users match "{query.trim()}"</div>;
   else
     body = results.map((u) => {
       const isSel = selected.includes(u.id);
       const isOpen = expanded === u.id;
       return (
-        <div
-          key={u.id}
-          className={
-            "mup-item" +
-            (isSel ? " selected" : "") +
-            (isOpen ? " expanded" : "")
-          }
-        >
+        <div key={u.id} className={'mup-item' + (isSel ? ' selected' : '') + (isOpen ? ' expanded' : '')}>
           <div className="mup-row" onClick={() => toggle(u)}>
-            <span className="mup-avatar">
-              {isSel ? "✓" : initials(u.fullname)}
-            </span>
+            <span className="mup-avatar">{isSel ? '✓' : initials(u.fullname)}</span>
             <span className="mup-text">
               <span className="mup-name">{u.fullname}</span>
               {u.email ? <span className="mup-email">{u.email}</span> : null}
@@ -123,18 +105,18 @@ export default function MultiUserPicker({
             <button
               type="button"
               className="mup-caret"
-              title={isOpen ? "Hide details" : "Show details"}
+              title={isOpen ? 'Hide details' : 'Show details'}
               onClick={(e) => {
                 e.stopPropagation();
                 setExpanded(isOpen ? null : u.id);
               }}
             >
-              {isOpen ? "▲" : "▼"}
+              {isOpen ? '▲' : '▼'}
             </button>
           </div>
           {isOpen ? (
             <div className="mup-details">
-              <div>{u.title || "No job title"}</div>
+              <div>{u.title || 'No job title'}</div>
               {u.businessUnit ? <div>{u.businessUnit}</div> : null}
             </div>
           ) : null}
@@ -145,17 +127,11 @@ export default function MultiUserPicker({
   return (
     <div className="mup" ref={rootRef}>
       <div className="msel">
-        <button
-          type="button"
-          className={"msel-btn field-input" + (open ? " open" : "")}
-          onClick={() => (open ? close() : setOpen(true))}
-        >
-          <span className="msel-btn-label mup-placeholder">
-            {placeholder || "Search users…"}
-          </span>
-          <span className="sel-arrow">{open ? "▲" : "▼"}</span>
+        <button type="button" className={'msel-btn field-input' + (open ? ' open' : '')} onClick={() => (open ? close() : setOpen(true))}>
+          <span className="msel-btn-label mup-placeholder">{placeholder || 'Search users…'}</span>
+          <span className="sel-arrow">{open ? '▲' : '▼'}</span>
         </button>
-        <div className={"msel-panel mup-panel" + (open ? " open" : "")}>
+        <div className={'msel-panel mup-panel' + (open ? ' open' : '')}>
           <div className="mup-search">
             <input
               ref={inputRef}
@@ -171,18 +147,13 @@ export default function MultiUserPicker({
           {body}
         </div>
       </div>
-      {selected.length ? (
+      {chipIds.length ? (
         <div className="meet-chips">
-          {selected.map((id) => (
+          {chipIds.map((id) => (
             <span className="meet-chip meet-chip-user" key={id}>
               <Icon name="user" />
-              {names[id] || "…"}
-              <button
-                type="button"
-                className="meet-chip-x"
-                title="Remove"
-                onClick={() => remove(id)}
-              >
+              {names[id] || '…'}
+              <button type="button" className="meet-chip-x" title="Remove" onClick={() => remove(id)}>
                 ×
               </button>
             </span>

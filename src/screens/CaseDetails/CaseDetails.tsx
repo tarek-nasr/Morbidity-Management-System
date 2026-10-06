@@ -35,7 +35,6 @@ import {
   DOCTOR_CATEGORY,
   ERRORTYPE,
   INDICATOR,
-  INVITATION,
   OVERALL,
   SEVERITY_META,
   TRIGGER_LABEL,
@@ -431,6 +430,7 @@ function MeetingPanel({
   const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
   const [userIds, setUserIds] = useState<string[]>([]);
   const [userNames, setUserNames] = useState<Record<string, string>>({});
+  const [attended, setAttended] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     loadSpecialties()
@@ -466,18 +466,17 @@ function MeetingPanel({
     setUserIds(userLinks.map((r) => r._morbidit_user_value).filter((v): v is string => !!v));
     setUserNames((cur) => ({
       ...cur,
-      ...Object.fromEntries(userLinks.filter((r) => r._morbidit_user_value).map((r) => [r._morbidit_user_value!, r.morbidit_username || ''])),
+      ...Object.fromEntries(userLinks.filter((r) => r._morbidit_user_value && r.morbidit_username).map((r) => [r._morbidit_user_value!, r.morbidit_username!])),
     }));
+    setAttended(Object.fromEntries(userLinks.filter((r) => r._morbidit_user_value).map((r) => [r._morbidit_user_value!, !!r.morbidit_attended])));
   }, [userLinks]);
+
+  // Attendance can only be ticked for users already saved as invitees.
+  const savedUserLinks = userLinks.filter((r) => r._morbidit_user_value && userIds.includes(r._morbidit_user_value));
+  const pendingUserIds = userIds.filter((uid) => !userLinks.some((r) => r._morbidit_user_value === uid));
+  const attendedCount = savedUserLinks.filter((r) => attended[r._morbidit_user_value!]).length;
   const [note, setNote] = useState(attendee?.morbidit_schedullingnote || '');
   const [schedule, setSchedule] = useState(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
-  const [inv, setInv] = useState({
-    md: attendee?.morbidit_medicaldirectorinvitation != null ? String(attendee.morbidit_medicaldirectorinvitation) : '',
-    cc: attendee?.morbidit_clinicalcoordinatorinvitation != null ? String(attendee.morbidit_clinicalcoordinatorinvitation) : '',
-    cg: attendee?.morbidit_clinicalgovernanceinvitation != null ? String(attendee.morbidit_clinicalgovernanceinvitation) : '',
-    qt: attendee?.morbidit_qualityteeminvitation != null ? String(attendee.morbidit_qualityteeminvitation) : '',
-    tp: attendee?.morbidit_treatingphysicianinvitation != null ? String(attendee.morbidit_treatingphysicianinvitation) : '',
-  });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -486,13 +485,6 @@ function MeetingPanel({
   useEffect(() => {
     setNote(attendee?.morbidit_schedullingnote || '');
     setSchedule(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
-    setInv({
-      md: attendee?.morbidit_medicaldirectorinvitation != null ? String(attendee.morbidit_medicaldirectorinvitation) : '',
-      cc: attendee?.morbidit_clinicalcoordinatorinvitation != null ? String(attendee.morbidit_clinicalcoordinatorinvitation) : '',
-      cg: attendee?.morbidit_clinicalgovernanceinvitation != null ? String(attendee.morbidit_clinicalgovernanceinvitation) : '',
-      qt: attendee?.morbidit_qualityteeminvitation != null ? String(attendee.morbidit_qualityteeminvitation) : '',
-      tp: attendee?.morbidit_treatingphysicianinvitation != null ? String(attendee.morbidit_treatingphysicianinvitation) : '',
-    });
     setDirty(false);
   }, [attendee]);
 
@@ -516,11 +508,6 @@ function MeetingPanel({
       const data: Record<string, unknown> = {
         morbidit_schedullingnote: note.trim() || null,
         morbidit_schedulemeeting: schedule ? new Date(schedule).toISOString() : null,
-        morbidit_medicaldirectorinvitation: inv.md !== '' ? parseInt(inv.md, 10) : null,
-        morbidit_clinicalcoordinatorinvitation: inv.cc !== '' ? parseInt(inv.cc, 10) : null,
-        morbidit_clinicalgovernanceinvitation: inv.cg !== '' ? parseInt(inv.cg, 10) : null,
-        morbidit_qualityteeminvitation: inv.qt !== '' ? parseInt(inv.qt, 10) : null,
-        morbidit_treatingphysicianinvitation: inv.tp !== '' ? parseInt(inv.tp, 10) : null,
       };
       let id = attendee?.morbidit_morbidityattendeeid;
       if (!id) {
@@ -545,6 +532,7 @@ function MeetingPanel({
       const keptUsers = userLinks.filter((r) => r._morbidit_user_value && userIds.includes(r._morbidit_user_value));
       const removedUsers = userLinks.filter((r) => !keptUsers.includes(r));
       const addedUserIds = userIds.filter((uid) => !userLinks.some((r) => r._morbidit_user_value === uid));
+      const attendanceChanged = keptUsers.filter((r) => !!r.morbidit_attended !== !!attended[r._morbidit_user_value!]);
 
       const [newSpecialties, newDepartments, newUsers] = await Promise.all([
         Promise.all(
@@ -598,10 +586,16 @@ function MeetingPanel({
         Promise.all(removedSpecialties.map((r) => Morbidit_morbidityattendee_specialtiesesService.delete(r.morbidit_morbidityattendee_specialtiesid))),
         Promise.all(removedDepartments.map((r) => Morbidit_morbidityattendee_departmentsService.delete(r.morbidit_morbidityattendee_departmentid))),
         Promise.all(removedUsers.map((r) => Morbidit_morbidityattendee_usersesService.delete(r.morbidit_morbidityattendee_usersid))),
+        Promise.all(
+          attendanceChanged.map((r) =>
+            Morbidit_morbidityattendee_usersesService.update(r.morbidit_morbidityattendee_usersid, { morbidit_attended: !!attended[r._morbidit_user_value!] } as never)
+          )
+        ),
       ]);
+      const savedUsers = keptUsers.map((r) => ({ ...r, morbidit_attended: !!attended[r._morbidit_user_value!] }));
 
       const merged = { ...(attendee || {}), ...data, morbidit_morbidityattendeeid: id } as Morbidit_morbidityattendees;
-      onSaved(merged, [...keptSpecialties, ...newSpecialties], [...keptDepartments, ...newDepartments], [...keptUsers, ...newUsers]);
+      onSaved(merged, [...keptSpecialties, ...newSpecialties], [...keptDepartments, ...newDepartments], [...savedUsers, ...newUsers]);
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -681,12 +675,55 @@ function MeetingPanel({
             <MultiUserPicker
               selected={userIds}
               names={userNames}
+              chipIds={pendingUserIds}
               onChange={(ids, names) => {
                 setUserIds(ids);
                 setUserNames(names);
                 markDirty();
               }}
             />
+            {pendingUserIds.length && savedUserLinks.length ? <div className="section-sub" style={{ margin: '6px 0 0' }}>Save to add the new users to the attendance list.</div> : null}
+            {savedUserLinks.length ? (
+              <div className="attend-list">
+                <div className="attend-head">
+                  <span>Attendance</span>
+                  <span className="attend-count">
+                    {attendedCount} of {savedUserLinks.length} attended
+                  </span>
+                </div>
+                <div className="attend-grid">
+                  {savedUserLinks.map((r) => {
+                    const uid = r._morbidit_user_value!;
+                    return (
+                      <label className={'attend-item' + (attended[uid] ? ' on' : '')} key={uid}>
+                        <input
+                          type="checkbox"
+                          checked={!!attended[uid]}
+                          onChange={(e) => {
+                            setAttended((cur) => ({ ...cur, [uid]: e.target.checked }));
+                            markDirty();
+                          }}
+                        />
+                        <span className="attend-name">{userNames[uid] || r.morbidit_username || '…'}</span>
+                        <span className="attend-state">{attended[uid] ? 'Attended' : 'Not attended'}</span>
+                        <button
+                          type="button"
+                          className="meet-chip-x"
+                          title="Remove from invitees"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setUserIds((cur) => cur.filter((x) => x !== uid));
+                            markDirty();
+                          }}
+                        >
+                          ×
+                        </button>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
@@ -704,32 +741,6 @@ function MeetingPanel({
                 markDirty();
               }}
             />
-          </div>
-          <div className="section-sub" style={{ marginTop: 6 }}>
-            Invitation status
-          </div>
-          <div className="form-grid">
-            {(
-              [
-                ['md', 'Medical Director Invitation'],
-                ['cc', 'Clinical Coordinator Invitation'],
-                ['cg', 'Clinical Governance Invitation'],
-                ['qt', 'Quality Team Invitation'],
-                ['tp', 'Treating Physician Invitation'],
-              ] as [keyof typeof inv, string][]
-            ).map(([key, label]) => (
-              <div className="field" key={key}>
-                <label className="field-lbl">{label}</label>
-                <Select
-                  value={inv[key]}
-                  onChange={(v) => {
-                    setInv((cur) => ({ ...cur, [key]: v }));
-                    markDirty();
-                  }}
-                  options={INVITATION}
-                />
-              </div>
-            ))}
           </div>
           <div className="form-grid">
             <div className="field full">
@@ -754,6 +765,17 @@ function MeetingPanel({
 }
 
 // ============================ SCENARIO ============================
+// Matches the 5000-character limit of the three Case Scenario memo columns in Dataverse.
+const SCENARIO_MAX = 5000;
+
+function CharCount({ value, max }: { value: string; max: number }) {
+  return (
+    <div className={'char-count' + (value.length >= max ? ' full' : '')}>
+      {value.length.toLocaleString()} / {max.toLocaleString()}
+    </div>
+  );
+}
+
 function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario: Morbidit_casescenarios | null; onSaved: (s: Morbidit_casescenarios) => void }) {
   const { toast } = useToast();
   const [timeline, setTimeline] = useState(scenario?.morbidit_admissiontimelinechronological || '');
@@ -830,39 +852,42 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
           <textarea
             className="field-input"
             rows={4}
-            maxLength={2000}
+            maxLength={SCENARIO_MAX}
             value={timeline}
             onChange={(e) => {
               setTimeline(e.target.value);
               setDirty(true);
             }}
           />
+          <CharCount value={timeline} max={SCENARIO_MAX} />
         </div>
         <div className="field full">
           <label className="field-lbl">Clinical Decision Points</label>
           <textarea
             className="field-input"
             rows={4}
-            maxLength={2000}
+            maxLength={SCENARIO_MAX}
             value={decisions}
             onChange={(e) => {
               setDecisions(e.target.value);
               setDirty(true);
             }}
           />
+          <CharCount value={decisions} max={SCENARIO_MAX} />
         </div>
         <div className="field full">
           <label className="field-lbl">Summary Narrative</label>
           <textarea
             className="field-input"
             rows={4}
-            maxLength={2000}
+            maxLength={SCENARIO_MAX}
             value={narrative}
             onChange={(e) => {
               setNarrative(e.target.value);
               setDirty(true);
             }}
           />
+          <CharCount value={narrative} max={SCENARIO_MAX} />
         </div>
         <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
       </div>

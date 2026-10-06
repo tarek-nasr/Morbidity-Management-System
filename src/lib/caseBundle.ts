@@ -198,6 +198,7 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
     ...capaActions.map((a) => a._morbidit_taskowner_value),
     ...capaActions.map((a) => a._morbidit_directtaskownermanger_value),
     ...additionalRemarks.map((r) => r._morbidit_username_value),
+    ...meetingUsers.map((r) => r._morbidit_user_value),
   ].filter((v): v is string => !!v);
 
   const userNames = await timed('Case bundle: user names', getUsersByIds(userIds));
@@ -217,7 +218,11 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
       attendee,
       meetingSpecialties: attendeeId ? meetingSpecialties.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
       meetingDepartments: attendeeId ? meetingDepartments.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
-      meetingUsers: attendeeId ? meetingUsers.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
+      // The lookup's display name isn't returned on these rows, so resolve it from systemusers.
+      meetingUsers: (attendeeId ? meetingUsers.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : []).map((r) => ({
+        ...r,
+        morbidit_username: (r._morbidit_user_value && userNames[r._morbidit_user_value]) || r.morbidit_username || r.morbidit_name,
+      })),
       scenario: scenarios.find((s) => s._morbidit_morbiditycase_value === cid) || null,
       peer,
       appraisal,

@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { CAPA_STATUS, CAPA_TYPE, CAUSALITY_OP, DECISION_OUTCOME, DOCTOR_CATEGORY, ERRORTYPE, INDICATOR, INVITATION, OVERALL, TRIGGER_LABEL, boolLabel, labelOf } from '../../lib/optionSets';
+import { CAPA_STATUS, CAPA_TYPE, CAUSALITY_OP, DECISION_OUTCOME, DOCTOR_CATEGORY, ERRORTYPE, INDICATOR, OVERALL, TRIGGER_LABEL, boolLabel, labelOf } from '../../lib/optionSets';
 import { fmtDateTime, isoDate } from '../../lib/format';
 import { computeMAI } from '../../lib/maiEngine';
 import type { CaseState } from './types';
@@ -134,15 +134,6 @@ export function exportCaseReport(state: CaseState): void {
   kv('Departments', state.meetingDepartments.map((r) => r.morbidit_departmentname).filter(Boolean).join('; ') || '—');
   kv('Attendees', state.meetingUsers.map((r) => r.morbidit_username).filter(Boolean).join('; ') || '—');
   kv('Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting));
-  kvRow([
-    ['Medical Director Invitation', labelOf(INVITATION, at.morbidit_medicaldirectorinvitation)],
-    ['Clinical Coordinator Invitation', labelOf(INVITATION, at.morbidit_clinicalcoordinatorinvitation)],
-  ]);
-  kvRow([
-    ['Clinical Governance Invitation', labelOf(INVITATION, at.morbidit_clinicalgovernanceinvitation)],
-    ['Quality Team Invitation', labelOf(INVITATION, at.morbidit_qualityteeminvitation)],
-  ]);
-  kv('Treating Physician Invitation', labelOf(INVITATION, at.morbidit_treatingphysicianinvitation));
   if (at.morbidit_schedullingnote) kv('Scheduling Note', at.morbidit_schedullingnote);
 
   sectionHeader('Case Scenario');
