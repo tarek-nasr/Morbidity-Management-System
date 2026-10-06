@@ -11,6 +11,7 @@ export async function loadCaseState(caseId: string): Promise<CaseState | null> {
     attendee: bundle.attendee,
     meetingSpecialties: bundle.meetingSpecialties,
     meetingDepartments: bundle.meetingDepartments,
+    meetingUsers: bundle.meetingUsers,
     scenario: bundle.scenario,
     peer: bundle.peer,
     appraisal: bundle.appraisal,

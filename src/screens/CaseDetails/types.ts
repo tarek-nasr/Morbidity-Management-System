@@ -12,6 +12,7 @@ import type { Morbidit_additionalremarks } from '../../generated/models/Morbidit
 import type { Ipd_visits } from '../../generated/models/Ipd_visitsModel';
 import type { Morbidit_morbidityattendee_specialtieses } from '../../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
 import type { Morbidit_morbidityattendee_departments } from '../../generated/models/Morbidit_morbidityattendee_departmentsModel';
+import type { Morbidit_morbidityattendee_userses } from '../../generated/models/Morbidit_morbidityattendee_usersesModel';
 
 export interface CaseState {
   caseId: string;
@@ -20,6 +21,7 @@ export interface CaseState {
   attendee: Morbidit_morbidityattendees | null;
   meetingSpecialties: Morbidit_morbidityattendee_specialtieses[];
   meetingDepartments: Morbidit_morbidityattendee_departments[];
+  meetingUsers: Morbidit_morbidityattendee_userses[];
   scenario: Morbidit_casescenarios | null;
   peer: Morbidit_peerreviews | null;
   appraisal: Morbidit_clinicalappraisals | null;

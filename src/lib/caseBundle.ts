@@ -11,6 +11,7 @@ import { Morbidit_physicianfeedbacksService } from '../generated/services/Morbid
 import { Morbidit_additionalremarksService } from '../generated/services/Morbidit_additionalremarksService';
 import { Morbidit_morbidityattendee_specialtiesesService } from '../generated/services/Morbidit_morbidityattendee_specialtiesesService';
 import { Morbidit_morbidityattendee_departmentsService } from '../generated/services/Morbidit_morbidityattendee_departmentsService';
+import { Morbidit_morbidityattendee_usersesService } from '../generated/services/Morbidit_morbidityattendee_usersesService';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_morbidityattendees } from '../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../generated/models/Morbidit_casescenariosModel';
@@ -24,6 +25,7 @@ import type { Morbidit_physicianfeedbacks } from '../generated/models/Morbidit_p
 import type { Morbidit_additionalremarks } from '../generated/models/Morbidit_additionalremarksModel';
 import type { Morbidit_morbidityattendee_specialtieses } from '../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
 import type { Morbidit_morbidityattendee_departments } from '../generated/models/Morbidit_morbidityattendee_departmentsModel';
+import type { Morbidit_morbidityattendee_userses } from '../generated/models/Morbidit_morbidityattendee_usersesModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from './patients';
 import { getUsersByIds } from './users';
@@ -46,6 +48,7 @@ export interface CaseBundle {
   meetingSpecialties: Morbidit_morbidityattendee_specialtieses[];
   /** Departments selected in Meeting Scheduling (linking rows to cr603_chklst_departments). */
   meetingDepartments: Morbidit_morbidityattendee_departments[];
+  meetingUsers: Morbidit_morbidityattendee_userses[];
   peerReviewerName: string;
   secondPeerReviewerName: string;
 }
@@ -170,7 +173,7 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
   const capaIds = capas.map((c) => c.morbidit_capaid);
   const attendeeIds = attendees.map((a) => a.morbidit_morbidityattendeeid);
 
-  const [physicianFeedback, additionalRemarks, pitfalls, capaActions, meetingSpecialties, meetingDepartments] = await timed('Case bundle: feedback / remarks / pitfalls / CAPA actions / meeting links', Promise.all([
+  const [physicianFeedback, additionalRemarks, pitfalls, capaActions, meetingSpecialties, meetingDepartments, meetingUsers] = await timed('Case bundle: feedback / remarks / pitfalls / CAPA actions / meeting links', Promise.all([
     fetchChunked<Morbidit_physicianfeedbacks>((o) => Morbidit_physicianfeedbacksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
     fetchChunked<Morbidit_additionalremarks>((o) => Morbidit_additionalremarksService.getAll(o), chunkFilter('_morbidit_clinicalappraisal_value', appraisalIds)),
     fetchChunked<Morbidit_morbiditypitfallses>((o) => Morbidit_morbiditypitfallsesService.getAll(o), chunkFilter('_morbidit_maiscoring_value', maiIds)),
@@ -181,6 +184,10 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
     ),
     fetchChunked<Morbidit_morbidityattendee_departments>(
       (o) => Morbidit_morbidityattendee_departmentsService.getAll(o),
+      chunkFilter('_morbidit_morbidityattendee_value', attendeeIds)
+    ),
+    fetchChunked<Morbidit_morbidityattendee_userses>(
+      (o) => Morbidit_morbidityattendee_usersesService.getAll(o),
       chunkFilter('_morbidit_morbidityattendee_value', attendeeIds)
     ),
   ]));
@@ -210,6 +217,7 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
       attendee,
       meetingSpecialties: attendeeId ? meetingSpecialties.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
       meetingDepartments: attendeeId ? meetingDepartments.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
+      meetingUsers: attendeeId ? meetingUsers.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
       scenario: scenarios.find((s) => s._morbidit_morbiditycase_value === cid) || null,
       peer,
       appraisal,

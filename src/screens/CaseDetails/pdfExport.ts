@@ -132,6 +132,7 @@ export function exportCaseReport(state: CaseState): void {
   sectionHeader('Meeting Scheduling');
   kv('Specialties', state.meetingSpecialties.map((r) => r.morbidit_specialtiesname).filter(Boolean).join('; ') || '—');
   kv('Departments', state.meetingDepartments.map((r) => r.morbidit_departmentname).filter(Boolean).join('; ') || '—');
+  kv('Attendees', state.meetingUsers.map((r) => r.morbidit_username).filter(Boolean).join('; ') || '—');
   kv('Scheduled Meeting', fmtDateTime(at.morbidit_schedulemeeting));
   kvRow([
     ['Medical Director Invitation', labelOf(INVITATION, at.morbidit_medicaldirectorinvitation)],

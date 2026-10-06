@@ -102,6 +102,7 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
       'Case Submitted': fmtDateTime(c.createdon),
       'Meeting: Specialties': (b?.meetingSpecialties || []).map((r) => r.morbidit_specialtiesname).filter(Boolean).join('; '),
       'Meeting: Departments': (b?.meetingDepartments || []).map((r) => r.morbidit_departmentname).filter(Boolean).join('; '),
+      'Meeting: Attendees': (b?.meetingUsers || []).map((r) => r.morbidit_username).filter(Boolean).join('; '),
       'Meeting: Scheduled Date/Time': fmtDateTime(at?.morbidit_schedulemeeting),
       'Meeting: Scheduling Note': at?.morbidit_schedullingnote || '',
       'Meeting: Medical Director Invitation': labelOf(INVITATION, Number(at?.morbidit_medicaldirectorinvitation)),

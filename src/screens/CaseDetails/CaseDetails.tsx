@@ -15,8 +15,10 @@ import { Morbidit_physicianfeedbacksService } from '../../generated/services/Mor
 import { Morbidit_additionalremarksService } from '../../generated/services/Morbidit_additionalremarksService';
 import { Morbidit_morbidityattendee_specialtiesesService } from '../../generated/services/Morbidit_morbidityattendee_specialtiesesService';
 import { Morbidit_morbidityattendee_departmentsService } from '../../generated/services/Morbidit_morbidityattendee_departmentsService';
+import { Morbidit_morbidityattendee_usersesService } from '../../generated/services/Morbidit_morbidityattendee_usersesService';
 import type { Morbidit_morbidityattendee_specialtieses } from '../../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
 import type { Morbidit_morbidityattendee_departments } from '../../generated/models/Morbidit_morbidityattendee_departmentsModel';
+import type { Morbidit_morbidityattendee_userses } from '../../generated/models/Morbidit_morbidityattendee_usersesModel';
 import MultiSelect from '../../components/MultiSelect';
 import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import { loadCaseState } from './dataLoad';
@@ -39,6 +41,7 @@ import {
   TRIGGER_LABEL,
 } from '../../lib/optionSets';
 import UserPicker from '../../components/UserPicker';
+import MultiUserPicker from '../../components/MultiUserPicker';
 import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
 import { CapaActionModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
@@ -301,7 +304,10 @@ export default function CaseDetails({ caseId, onBack }: Props) {
           attendee={state.attendee}
           specialtyLinks={state.meetingSpecialties}
           departmentLinks={state.meetingDepartments}
-          onSaved={(a, meetingSpecialties, meetingDepartments) => setState((s) => (s ? { ...s, attendee: a, meetingSpecialties, meetingDepartments } : s))}
+          userLinks={state.meetingUsers}
+          onSaved={(a, meetingSpecialties, meetingDepartments, meetingUsers) =>
+            setState((s) => (s ? { ...s, attendee: a, meetingSpecialties, meetingDepartments, meetingUsers } : s))
+          }
         />
       )}
       {activeTab === 'scenario' && (
@@ -401,13 +407,20 @@ function MeetingPanel({
   attendee,
   specialtyLinks,
   departmentLinks,
+  userLinks,
   onSaved,
 }: {
   caseId: string;
   attendee: Morbidit_morbidityattendees | null;
   specialtyLinks: Morbidit_morbidityattendee_specialtieses[];
   departmentLinks: Morbidit_morbidityattendee_departments[];
-  onSaved: (a: Morbidit_morbidityattendees, specialties: Morbidit_morbidityattendee_specialtieses[], departments: Morbidit_morbidityattendee_departments[]) => void;
+  userLinks: Morbidit_morbidityattendee_userses[];
+  onSaved: (
+    a: Morbidit_morbidityattendees,
+    specialties: Morbidit_morbidityattendee_specialtieses[],
+    departments: Morbidit_morbidityattendee_departments[],
+    users: Morbidit_morbidityattendee_userses[]
+  ) => void;
 }) {
   const { toast } = useToast();
   const [specialtyNames, setSpecialtyNames] = useState<Record<string, string>>({});
@@ -416,6 +429,8 @@ function MeetingPanel({
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [specialtyOptions, setSpecialtyOptions] = useState<string[]>([]);
   const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
+  const [userIds, setUserIds] = useState<string[]>([]);
+  const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     loadSpecialties()
@@ -446,6 +461,14 @@ function MeetingPanel({
       ...cur,
     }));
   }, [specialtyLinks, departmentLinks]);
+
+  useEffect(() => {
+    setUserIds(userLinks.map((r) => r._morbidit_user_value).filter((v): v is string => !!v));
+    setUserNames((cur) => ({
+      ...cur,
+      ...Object.fromEntries(userLinks.filter((r) => r._morbidit_user_value).map((r) => [r._morbidit_user_value!, r.morbidit_username || ''])),
+    }));
+  }, [userLinks]);
   const [note, setNote] = useState(attendee?.morbidit_schedullingnote || '');
   const [schedule, setSchedule] = useState(toLocalDateTimeInputValue(attendee?.morbidit_schedulemeeting));
   const [inv, setInv] = useState({
@@ -519,8 +542,11 @@ function MeetingPanel({
       const keptDepartments = departmentLinks.filter((r) => r._morbidit_department_value && departmentIds.includes(r._morbidit_department_value));
       const removedDepartments = departmentLinks.filter((r) => !keptDepartments.includes(r));
       const addedDepartmentIds = departmentIds.filter((did) => !departmentLinks.some((r) => r._morbidit_department_value === did));
+      const keptUsers = userLinks.filter((r) => r._morbidit_user_value && userIds.includes(r._morbidit_user_value));
+      const removedUsers = userLinks.filter((r) => !keptUsers.includes(r));
+      const addedUserIds = userIds.filter((uid) => !userLinks.some((r) => r._morbidit_user_value === uid));
 
-      const [newSpecialties, newDepartments] = await Promise.all([
+      const [newSpecialties, newDepartments, newUsers] = await Promise.all([
         Promise.all(
           addedSpecialtyIds.map(async (sid) => {
             const res = await Morbidit_morbidityattendee_specialtiesesService.create({
@@ -553,12 +579,29 @@ function MeetingPanel({
             } as Morbidit_morbidityattendee_departments;
           })
         ),
+        Promise.all(
+          addedUserIds.map(async (uid) => {
+            const res = await Morbidit_morbidityattendee_usersesService.create({
+              morbidit_name: userNames[uid] || 'User',
+              'morbidit_MorbidityAttendee@odata.bind': attendeeBind,
+              'morbidit_User@odata.bind': `/systemusers(${uid})`,
+              statecode: 0,
+            } as never);
+            return {
+              ...(res.data || {}),
+              _morbidit_user_value: uid,
+              morbidit_username: userNames[uid],
+              _morbidit_morbidityattendee_value: id,
+            } as Morbidit_morbidityattendee_userses;
+          })
+        ),
         Promise.all(removedSpecialties.map((r) => Morbidit_morbidityattendee_specialtiesesService.delete(r.morbidit_morbidityattendee_specialtiesid))),
         Promise.all(removedDepartments.map((r) => Morbidit_morbidityattendee_departmentsService.delete(r.morbidit_morbidityattendee_departmentid))),
+        Promise.all(removedUsers.map((r) => Morbidit_morbidityattendee_usersesService.delete(r.morbidit_morbidityattendee_usersid))),
       ]);
 
       const merged = { ...(attendee || {}), ...data, morbidit_morbidityattendeeid: id } as Morbidit_morbidityattendees;
-      onSaved(merged, [...keptSpecialties, ...newSpecialties], [...keptDepartments, ...newDepartments]);
+      onSaved(merged, [...keptSpecialties, ...newSpecialties], [...keptDepartments, ...newDepartments], [...keptUsers, ...newUsers]);
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -600,6 +643,15 @@ function MeetingPanel({
               }}
               searchable
             />
+            {specialtyIds.length ? (
+              <div className="meet-chips">
+                {specialtyIds.map((sid) => (
+                  <span className="meet-chip" key={sid}>
+                    {specialtyNames[sid] || '…'}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="field">
             <label className="field-lbl">Departments</label>
@@ -614,22 +666,29 @@ function MeetingPanel({
               }}
               searchable
             />
+            {departmentIds.length ? (
+              <div className="meet-chips">
+                {departmentIds.map((did) => (
+                  <span className="meet-chip meet-chip-dept" key={did}>
+                    {departmentNames[did] || '…'}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="field full">
+            <label className="field-lbl">Attendees (Users)</label>
+            <MultiUserPicker
+              selected={userIds}
+              names={userNames}
+              onChange={(ids, names) => {
+                setUserIds(ids);
+                setUserNames(names);
+                markDirty();
+              }}
+            />
           </div>
         </div>
-        {specialtyIds.length || departmentIds.length ? (
-          <div className="meet-chips">
-            {specialtyIds.map((sid) => (
-              <span className="meet-chip" key={'s' + sid}>
-                {specialtyNames[sid] || '…'}
-              </span>
-            ))}
-            {departmentIds.map((did) => (
-              <span className="meet-chip meet-chip-dept" key={'d' + did}>
-                {departmentNames[did] || '…'}
-              </span>
-            ))}
-          </div>
-        ) : null}
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
           <div className="field" style={{ maxWidth: 340 }}>
             <label className="field-lbl">
