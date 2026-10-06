@@ -108,6 +108,11 @@
           "entitySetName": "cr603_chklst_departmentses",
           "logicalName": "cr603_chklst_departments",
           "isHidden": false
+        },
+        "morbidityattendee_users": {
+          "entitySetName": "morbidit_morbidityattendee_userses",
+          "logicalName": "morbidit_morbidityattendee_users",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

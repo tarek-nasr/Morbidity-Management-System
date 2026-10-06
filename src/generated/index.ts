@@ -17,6 +17,7 @@ export * as Morbidit_clinicalappraisalsModel from './models/Morbidit_clinicalapp
 export * as Morbidit_maiscoringsModel from './models/Morbidit_maiscoringsModel';
 export * as Morbidit_morbidityattendee_departmentsModel from './models/Morbidit_morbidityattendee_departmentsModel';
 export * as Morbidit_morbidityattendee_specialtiesesModel from './models/Morbidit_morbidityattendee_specialtiesesModel';
+export * as Morbidit_morbidityattendee_usersesModel from './models/Morbidit_morbidityattendee_usersesModel';
 export * as Morbidit_morbidityattendeesModel from './models/Morbidit_morbidityattendeesModel';
 export * as Morbidit_morbiditycasesModel from './models/Morbidit_morbiditycasesModel';
 export * as Morbidit_morbiditypitfallsesModel from './models/Morbidit_morbiditypitfallsesModel';
@@ -38,6 +39,7 @@ export * from './services/Morbidit_clinicalappraisalsService';
 export * from './services/Morbidit_maiscoringsService';
 export * from './services/Morbidit_morbidityattendee_departmentsService';
 export * from './services/Morbidit_morbidityattendee_specialtiesesService';
+export * from './services/Morbidit_morbidityattendee_usersesService';
 export * from './services/Morbidit_morbidityattendeesService';
 export * from './services/Morbidit_morbiditycasesService';
 export * from './services/Morbidit_morbiditypitfallsesService';

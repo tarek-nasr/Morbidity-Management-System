@@ -89,6 +89,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "morbidit_morbidityattendee_userses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_morbidityattendee_usersid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "morbidit_morbidityattendees": {
     "tableId": "",
     "version": "",
