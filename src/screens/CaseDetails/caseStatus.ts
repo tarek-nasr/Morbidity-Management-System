@@ -82,7 +82,7 @@ export function isTabComplete(state: CaseState, tab: TabId): boolean {
   if (tab === 'appraisal') {
     const ap = state.appraisal;
     if (!ap) return false;
-    return has(ap.morbidit_literaturereviewofpublishedevidence) && ap.morbidit_indicatorstatus != null && has(ap.morbidit_justificationcontext);
+    return has(ap.morbidit_literaturereviewofpublishedevidence);
   }
   if (tab === 'mai') {
     const m = state.mai;

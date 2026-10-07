@@ -40,7 +40,7 @@ export const TABS: { id: TabId; label: string }[] = [
   { id: 'meeting', label: 'Meeting Scheduling' },
   { id: 'scenario', label: 'Case Scenario' },
   { id: 'peer', label: 'Peer Review' },
-  { id: 'appraisal', label: 'Clinical Appraisal' },
+  { id: 'appraisal', label: 'Committee Members Opinion' },
   { id: 'mai', label: 'MAI Scoring' },
   { id: 'capa', label: 'CAPA' },
 ];

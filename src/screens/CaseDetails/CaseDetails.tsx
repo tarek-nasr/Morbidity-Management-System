@@ -1506,8 +1506,6 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   async function save() {
     const missing: string[] = [];
     if (!lit.trim()) missing.push('Literature Review of Published Evidence');
-    if (indicator === '') missing.push('Indicator Status');
-    if (!justification.trim()) missing.push('Justification / Context');
     const pfbMissing = pfbItems.some((r) => !r.physicianName.trim() || !r.specialty.trim() || !r.feedback.trim());
     if (pfbMissing) missing.push('Physician Feedback: all fields on every row');
     const arMissing = arItems.some((r) => !r.userId || !r.feedback.trim());
@@ -1522,8 +1520,8 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     try {
       const apData = {
         morbidit_literaturereviewofpublishedevidence: lit.trim(),
-        morbidit_indicatorstatus: parseInt(indicator, 10),
-        morbidit_justificationcontext: justification.trim(),
+        morbidit_indicatorstatus: indicator !== '' ? parseInt(indicator, 10) : null,
+        morbidit_justificationcontext: justification.trim() || null,
       };
       const appraisalId = await ensureAppraisalId();
       await Morbidit_clinicalappraisalsService.update(appraisalId, apData as never);
@@ -1602,7 +1600,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     <div className="panel active">
       <div className="bento">
         <div className="bento-head">
-          <div className="bento-title">Clinical Appraisal</div>
+          <div className="bento-title">Committee Members Opinion</div>
         </div>
         <div className="field full">
           <label className="field-lbl">
@@ -1625,7 +1623,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
         <div className="form-grid">
           <div className="field">
             <label className="field-lbl">
-              Indicator Status <span className="nr-required">*</span>
+              Indicator Status
             </label>
             <Select
               value={indicator}
@@ -1640,7 +1638,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
         </div>
         <div className="field full">
           <label className="field-lbl">
-            Justification / Context <span className="nr-required">*</span>
+            Justification / Context
           </label>
           <textarea
             className="field-input"
