@@ -16,6 +16,9 @@ import { Morbidit_additionalremarksService } from '../../generated/services/Morb
 import { Morbidit_morbidityattendee_specialtiesesService } from '../../generated/services/Morbidit_morbidityattendee_specialtiesesService';
 import { Morbidit_morbidityattendee_departmentsService } from '../../generated/services/Morbidit_morbidityattendee_departmentsService';
 import { Morbidit_morbidityattendee_usersesService } from '../../generated/services/Morbidit_morbidityattendee_usersesService';
+import { Morbidit_capaaction_pitfallsesService } from '../../generated/services/Morbidit_capaaction_pitfallsesService';
+import type { Morbidit_capaaction_pitfallses } from '../../generated/models/Morbidit_capaaction_pitfallsesModel';
+import { pitfallLabel } from '../../lib/maiEngine';
 import type { Morbidit_morbidityattendee_specialtieses } from '../../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
 import type { Morbidit_morbidityattendee_departments } from '../../generated/models/Morbidit_morbidityattendee_departmentsModel';
 import type { Morbidit_morbidityattendee_userses } from '../../generated/models/Morbidit_morbidityattendee_usersesModel';
@@ -33,7 +36,6 @@ import {
   CAPA_TYPE,
   CAUSALITY_OP,
   DOCTOR_CATEGORY,
-  ERRORTYPE,
   INDICATOR,
   OVERALL,
   SEVERITY_META,
@@ -1796,7 +1798,7 @@ interface CapaRow {
   type: number;
   decisionOutcome: number;
   action: string;
-  pitfall: number;
+  pitfallIds: string[];
   ownerId: string;
   ownerName: string;
   managerId: string;
@@ -1805,14 +1807,15 @@ interface CapaRow {
   status: number;
   dirty: boolean;
 }
-function toCapaRow(a: CaseState['capaActions'][number]): CapaRow {
+/** `pitfallIds` holds the case's current pitfalls, so links to a since-deleted pitfall are dropped. */
+function toCapaRow(a: CaseState['capaActions'][number], pitfallIds: Set<string>): CapaRow {
   return {
     localId: a.morbidit_capaactionsid,
     id: a.morbidit_capaactionsid,
     type: a.morbidit_capaactiontype ?? 415920000,
     decisionOutcome: a.morbidit_decisionoutcome ?? 415920000,
     action: a.morbidit_action || '',
-    pitfall: a.morbidit_linkedpitfall ?? 415920000,
+    pitfallIds: a.pitfallLinks.map((l) => l._morbidit_pitfall_value).filter((v): v is string => !!v && pitfallIds.has(v)),
     ownerId: a._morbidit_taskowner_value || '',
     ownerName: a.ownerName || '',
     managerId: a._morbidit_directtaskownermanger_value || '',
@@ -1836,7 +1839,9 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
 
   // CAPA Actions are staged locally and only written to Dataverse when "Save Changes" is
   // clicked, same as the Committee Decisions field above them.
-  const [capaItems, setCapaItems] = useState<CapaRow[]>(state.capaActions.map(toCapaRow));
+  const pitfallOptions = useMemo(() => state.pitfalls.map((p) => ({ id: p.morbidit_morbiditypitfallsid, label: pitfallLabel(p) })), [state.pitfalls]);
+  const pitfallNames = useMemo(() => Object.fromEntries(pitfallOptions.map((o) => [o.id, o.label])) as Record<string, string>, [pitfallOptions]);
+  const [capaItems, setCapaItems] = useState<CapaRow[]>(() => state.capaActions.map((a) => toCapaRow(a, new Set(Object.keys(pitfallNames)))));
   const [capaDeletedIds, setCapaDeletedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -1845,9 +1850,10 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
   }, [cp]);
 
   useEffect(() => {
-    setCapaItems(state.capaActions.map(toCapaRow));
+    const ids = new Set(Object.keys(pitfallNames));
+    setCapaItems(state.capaActions.map((a) => toCapaRow(a, ids)));
     setCapaDeletedIds([]);
-  }, [state.capaActions]);
+  }, [state.capaActions, pitfallNames]);
 
   async function ensureCapaId(): Promise<string> {
     if (cp?.morbidit_capaid) return cp.morbidit_capaid;
@@ -1866,7 +1872,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                 type: payload.type,
                 decisionOutcome: payload.decisionOutcome,
                 action: payload.action,
-                pitfall: payload.pitfall,
+                pitfallIds: payload.pitfallIds,
                 ownerId: payload.ownerId,
                 ownerName: payload.ownerName,
                 managerId: payload.managerId,
@@ -1885,7 +1891,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
           type: payload.type,
           decisionOutcome: payload.decisionOutcome,
           action: payload.action,
-          pitfall: payload.pitfall,
+          pitfallIds: payload.pitfallIds,
           ownerId: payload.ownerId,
           ownerName: payload.ownerName,
           managerId: payload.managerId,
@@ -1904,6 +1910,36 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
     if (row.id) setCapaDeletedIds((ids) => [...ids, row.id!]);
     setCapaItems((items) => items.filter((it) => it.localId !== row.localId));
     setDirty(true);
+  }
+
+  /**
+   * Makes the action's Linked Pitfalls rows match `selected`: creates rows for newly ticked pitfalls and deletes rows
+   * for unticked ones. Links to pitfalls no longer on the case are left alone (Dataverse removes them with the pitfall).
+   */
+  async function syncCapaPitfallLinks(actionId: string, existing: Morbidit_capaaction_pitfallses[], selected: string[]): Promise<Morbidit_capaaction_pitfallses[]> {
+    const kept = existing.filter((l) => l._morbidit_pitfall_value && selected.includes(l._morbidit_pitfall_value));
+    const removed = existing.filter((l) => l._morbidit_pitfall_value && !selected.includes(l._morbidit_pitfall_value) && pitfallNames[l._morbidit_pitfall_value]);
+    const added = selected.filter((pid) => !existing.some((l) => l._morbidit_pitfall_value === pid));
+    const [created] = await Promise.all([
+      Promise.all(
+        added.map(async (pid) => {
+          const res = await Morbidit_capaaction_pitfallsesService.create({
+            morbidit_name: (pitfallNames[pid] || 'Pitfall').substring(0, 100),
+            'morbidit_CAPAAction@odata.bind': `/morbidit_capaactionses(${actionId})`,
+            'morbidit_Pitfall@odata.bind': `/morbidit_morbiditypitfallses(${pid})`,
+            statecode: 0,
+          } as never);
+          return {
+            ...res.data,
+            morbidit_capaaction_pitfallsid: res.data?.morbidit_capaaction_pitfallsid || '',
+            _morbidit_capaaction_value: actionId,
+            _morbidit_pitfall_value: pid,
+          } as Morbidit_capaaction_pitfallses;
+        })
+      ),
+      Promise.all(removed.map((l) => Morbidit_capaaction_pitfallsesService.delete(l.morbidit_capaaction_pitfallsid))),
+    ]);
+    return [...kept, ...created];
   }
 
   async function save() {
@@ -1932,28 +1968,33 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
           morbidit_capaactiontype: row.type,
           morbidit_decisionoutcome: row.decisionOutcome,
           morbidit_action: row.action,
-          morbidit_linkedpitfall: row.pitfall,
           morbidit_capaactionstatus: row.status,
           morbidit_deadline: new Date(row.deadline).toISOString(),
           'morbidit_TaskOwner@odata.bind': `/systemusers(${row.ownerId})`,
           'morbidit_DirectTaskOwnerManger@odata.bind': `/systemusers(${row.managerId})`,
         };
-        if (row.id) {
-          await Morbidit_capaactionsesService.update(row.id, actionData as never);
-          finalActions.push({ ...actionData, morbidit_capaactionsid: row.id, ownerName: row.ownerName, managerName: row.managerName } as CaseState['capaActions'][number]);
+        let actionId = row.id;
+        if (actionId) {
+          await Morbidit_capaactionsesService.update(actionId, actionData as never);
         } else {
           actionData['morbidit_CAPA@odata.bind'] = `/morbidit_capas(${id})`;
           actionData.statecode = 0;
           const res = await Morbidit_capaactionsesService.create(actionData as never);
-          finalActions.push({
-            ...actionData,
-            morbidit_capaactionsid: res.data?.morbidit_capaactionsid || '',
-            ownerName: row.ownerName,
-            managerName: row.managerName,
-          } as CaseState['capaActions'][number]);
+          actionId = res.data?.morbidit_capaactionsid || '';
         }
+        const pitfallLinks = await syncCapaPitfallLinks(actionId, row.id ? originalById.get(row.id)?.pitfallLinks || [] : [], row.pitfallIds);
+        finalActions.push({
+          ...actionData,
+          morbidit_capaactionsid: actionId,
+          ownerName: row.ownerName,
+          managerName: row.managerName,
+          pitfallLinks,
+        } as unknown as CaseState['capaActions'][number]);
       }
       for (const delId of capaDeletedIds) {
+        // Remove the action's Linked Pitfalls rows first so no link is left pointing at a deleted action.
+        const links = originalById.get(delId)?.pitfallLinks || [];
+        await Promise.all(links.map((l) => Morbidit_capaaction_pitfallsesService.delete(l.morbidit_capaaction_pitfallsid)));
         await Morbidit_capaactionsesService.delete(delId);
       }
 
@@ -2014,7 +2055,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
             <tr>
               <th>Type</th>
               <th>Action</th>
-              <th>Linked Pitfall</th>
+              <th>Linked Pitfalls</th>
               <th>Owner</th>
               <th>Deadline</th>
               <th>Status</th>
@@ -2034,7 +2075,6 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
               capaItems.map((a) => {
                 const type = CAPA_TYPE.find((x) => x[0] === a.type)?.[1] || '—';
                 const status = CAPA_STATUS.find((x) => x[0] === a.status)?.[1] || '—';
-                const pitLabel = ERRORTYPE.find((x) => x[0] === a.pitfall)?.[1]?.split(' (')[0] || '—';
                 // New = gold, In Progress / On Hold = amber, Submitted = info, Closed = green, Cancelled / Rejected = danger.
                 const statusCls =
                   a.status === 415920003
@@ -2055,7 +2095,15 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                       {a.action || '—'}
                       {a.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
                     </td>
-                    <td>{pitLabel}</td>
+                    <td>
+                      {a.pitfallIds.length
+                        ? a.pitfallIds.map((pid) => (
+                            <div key={pid} className="capa-pitfall">
+                              {pitfallNames[pid]}
+                            </div>
+                          ))
+                        : '—'}
+                    </td>
                     <td>{a.ownerName || '—'}</td>
                     <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{a.deadline ? fmtDate(a.deadline) : '—'}</td>
                     <td>
@@ -2070,7 +2118,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                             type: a.type,
                             decisionOutcome: a.decisionOutcome,
                             action: a.action,
-                            pitfall: a.pitfall,
+                            pitfallIds: a.pitfallIds,
                             ownerId: a.ownerId,
                             ownerName: a.ownerName,
                             managerId: a.managerId,
@@ -2097,7 +2145,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
 
       <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
 
-      <CapaActionModal open={modalOpen} initial={editing} onCancel={() => setModalOpen(false)} onSave={stageCapaAction} />
+      <CapaActionModal open={modalOpen} initial={editing} pitfallOptions={pitfallOptions} onCancel={() => setModalOpen(false)} onSave={stageCapaAction} />
     </div>
   );
 }

@@ -1,11 +1,10 @@
 import type { Morbidit_morbiditycases } from '../../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_morbidityattendees } from '../../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_casescenariosModel';
-import type { PeerReview } from '../../lib/caseBundle';
+import type { CapaAction, PeerReview } from '../../lib/caseBundle';
 import type { Morbidit_clinicalappraisals } from '../../generated/models/Morbidit_clinicalappraisalsModel';
 import type { Morbidit_maiscorings } from '../../generated/models/Morbidit_maiscoringsModel';
 import type { Morbidit_capas } from '../../generated/models/Morbidit_capasModel';
-import type { Morbidit_capaactionses } from '../../generated/models/Morbidit_capaactionsesModel';
 import type { Morbidit_morbiditypitfallses } from '../../generated/models/Morbidit_morbiditypitfallsesModel';
 import type { Morbidit_physicianfeedbacks } from '../../generated/models/Morbidit_physicianfeedbacksModel';
 import type { Morbidit_additionalremarks } from '../../generated/models/Morbidit_additionalremarksModel';
@@ -28,7 +27,7 @@ export interface CaseState {
   mai: Morbidit_maiscorings | null;
   capa: Morbidit_capas | null;
   pitfalls: Morbidit_morbiditypitfallses[];
-  capaActions: (Morbidit_capaactionses & { ownerName?: string; managerName?: string })[];
+  capaActions: CapaAction[];
   physicianFeedback: Morbidit_physicianfeedbacks[];
   additionalRemarks: (Morbidit_additionalremarks & { userName?: string })[];
 }

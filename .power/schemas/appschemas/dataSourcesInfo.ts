@@ -40,6 +40,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "morbidit_capaaction_pitfallses": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_capaaction_pitfallsid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "morbidit_capaactionses": {
     "tableId": "",
     "version": "",

@@ -19,7 +19,7 @@ import {
   labelOf,
   boolLabel,
 } from './optionSets';
-import { computeMAI } from './maiEngine';
+import { computeMAI, pitfallLabel } from './maiEngine';
 
 function pillarLabel(val: number | undefined, labels: string[]): string {
   if (val == null) return '';
@@ -68,7 +68,13 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
         (a, i) =>
           `${i + 1}) ${labelOf(CAPA_TYPE, Number(a.morbidit_capaactiontype))} — ${a.morbidit_action || ''} — Owner: ${
             a.ownerName || '—'
-          } — Deadline: ${isoDate(a.morbidit_deadline) || '—'} — Status: ${labelOf(CAPA_STATUS, Number(a.morbidit_capaactionstatus))}`
+          } — Deadline: ${isoDate(a.morbidit_deadline) || '—'} — Status: ${labelOf(CAPA_STATUS, Number(a.morbidit_capaactionstatus))} — Linked Pitfalls: ${
+            a.pitfallLinks
+              .map((l) => (b?.pitfalls || []).find((p) => p.morbidit_morbiditypitfallsid === l._morbidit_pitfall_value))
+              .filter((p): p is NonNullable<typeof p> => !!p)
+              .map(pitfallLabel)
+              .join('; ') || '—'
+          }`
       )
       .join(' | ');
 

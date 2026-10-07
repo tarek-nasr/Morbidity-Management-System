@@ -10,6 +10,7 @@ export * as Cr603_chklst_departmentsesModel from './models/Cr603_chklst_departme
 export * as Crd04_specialtiesesModel from './models/Crd04_specialtiesesModel';
 export * as Ipd_visitsModel from './models/Ipd_visitsModel';
 export * as Morbidit_additionalremarksModel from './models/Morbidit_additionalremarksModel';
+export * as Morbidit_capaaction_pitfallsesModel from './models/Morbidit_capaaction_pitfallsesModel';
 export * as Morbidit_capaactionsesModel from './models/Morbidit_capaactionsesModel';
 export * as Morbidit_capasModel from './models/Morbidit_capasModel';
 export * as Morbidit_casescenariosModel from './models/Morbidit_casescenariosModel';
@@ -32,6 +33,7 @@ export * from './services/Cr603_chklst_departmentsesService';
 export * from './services/Crd04_specialtiesesService';
 export * from './services/Ipd_visitsService';
 export * from './services/Morbidit_additionalremarksService';
+export * from './services/Morbidit_capaaction_pitfallsesService';
 export * from './services/Morbidit_capaactionsesService';
 export * from './services/Morbidit_capasService';
 export * from './services/Morbidit_casescenariosService';

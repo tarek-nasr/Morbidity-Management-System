@@ -182,7 +182,8 @@ export interface CapaActionPayload {
   type: number;
   decisionOutcome: number;
   action: string;
-  pitfall: number;
+  /** Linked Pitfalls: ids of the case's pitfalls (morbidit_morbiditypitfalls) from the MAI Scoring Pitfall Register. */
+  pitfallIds: string[];
   ownerId: string;
   ownerName: string;
   managerId: string;
@@ -194,18 +195,21 @@ export interface CapaActionPayload {
 export function CapaActionModal({
   open,
   initial,
+  pitfallOptions,
   onCancel,
   onSave,
 }: {
   open: boolean;
   initial?: Partial<CapaActionPayload> | null;
+  /** The case's pitfalls to link, labelled "Description — Causality". */
+  pitfallOptions: { id: string; label: string }[];
   onCancel: () => void;
   onSave: (p: CapaActionPayload) => Promise<void>;
 }) {
   const [type, setType] = useState('');
   const [decisionOutcome, setDecisionOutcome] = useState('');
   const [action, setAction] = useState('');
-  const [pitfall, setPitfall] = useState('');
+  const [pitfallIds, setPitfallIds] = useState<string[]>([]);
   const [ownerId, setOwnerId] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [managerId, setManagerId] = useState('');
@@ -219,7 +223,7 @@ export function CapaActionModal({
       setType(initial?.type != null ? String(initial.type) : '');
       setDecisionOutcome(initial?.decisionOutcome != null ? String(initial.decisionOutcome) : '');
       setAction(initial?.action || '');
-      setPitfall(initial?.pitfall != null ? String(initial.pitfall) : '');
+      setPitfallIds(initial?.pitfallIds || []);
       setOwnerId(initial?.ownerId || '');
       setOwnerName(initial?.ownerName || '');
       setManagerId(initial?.managerId || '');
@@ -230,7 +234,9 @@ export function CapaActionModal({
   }, [open, initial]);
 
   async function save() {
-    if (type === '' || decisionOutcome === '' || !action.trim() || pitfall === '' || !ownerId || !managerId || !deadline) return;
+    // Linked Pitfalls is required once the case has pitfalls to link.
+    const pitfallsMissing = pitfallOptions.length > 0 && pitfallIds.length === 0;
+    if (type === '' || decisionOutcome === '' || !action.trim() || pitfallsMissing || !ownerId || !managerId || !deadline) return;
     if (action.length > 2000) return;
     setSaving(true);
     try {
@@ -239,7 +245,7 @@ export function CapaActionModal({
         type: parseInt(type, 10),
         decisionOutcome: parseInt(decisionOutcome, 10),
         action: action.trim(),
-        pitfall: parseInt(pitfall, 10),
+        pitfallIds,
         ownerId,
         ownerName,
         managerId,
@@ -287,18 +293,19 @@ export function CapaActionModal({
         <textarea className="field-input" rows={2} maxLength={2000} value={action} onChange={(e) => setAction(e.target.value)} />
       </div>
       <div className="field">
-        <label className="field-lbl">Linked Pitfall *</label>
-        <div className="select-wrap">
-          <select className="field-input" value={pitfall} onChange={(e) => setPitfall(e.target.value)}>
-            <option value="">Select…</option>
-            {ERRORTYPE.map(([v, l]) => (
-              <option value={v} key={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <span className="sel-arrow">▼</span>
-        </div>
+        <label className="field-lbl">Linked Pitfalls{pitfallOptions.length ? ' *' : ''}</label>
+        {pitfallOptions.length ? (
+          <MultiSelect
+            searchable
+            placeholder="Select pitfalls…"
+            options={pitfallOptions.map((o) => o.id)}
+            labels={Object.fromEntries(pitfallOptions.map((o) => [o.id, o.label]))}
+            selected={pitfallIds}
+            onChange={setPitfallIds}
+          />
+        ) : (
+          <div className="field-hint">No pitfalls on this case yet. Add them in the MAI Scoring tab's Pitfall Register to link them here.</div>
+        )}
       </div>
       <UserPicker label="Task Owner" required value={ownerId} valueName={ownerName} onChange={(id, name) => { setOwnerId(id); setOwnerName(name); }} />
       <UserPicker label="Direct Task Owner Manager" required value={managerId} valueName={managerName} onChange={(id, name) => { setManagerId(id); setManagerName(name); }} />

@@ -12,6 +12,7 @@ import { Morbidit_additionalremarksService } from '../generated/services/Morbidi
 import { Morbidit_morbidityattendee_specialtiesesService } from '../generated/services/Morbidit_morbidityattendee_specialtiesesService';
 import { Morbidit_morbidityattendee_departmentsService } from '../generated/services/Morbidit_morbidityattendee_departmentsService';
 import { Morbidit_morbidityattendee_usersesService } from '../generated/services/Morbidit_morbidityattendee_usersesService';
+import { Morbidit_capaaction_pitfallsesService } from '../generated/services/Morbidit_capaaction_pitfallsesService';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_morbidityattendees } from '../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../generated/models/Morbidit_casescenariosModel';
@@ -26,6 +27,7 @@ import type { Morbidit_additionalremarks } from '../generated/models/Morbidit_ad
 import type { Morbidit_morbidityattendee_specialtieses } from '../generated/models/Morbidit_morbidityattendee_specialtiesesModel';
 import type { Morbidit_morbidityattendee_departments } from '../generated/models/Morbidit_morbidityattendee_departmentsModel';
 import type { Morbidit_morbidityattendee_userses } from '../generated/models/Morbidit_morbidityattendee_usersesModel';
+import type { Morbidit_capaaction_pitfallses } from '../generated/models/Morbidit_capaaction_pitfallsesModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from './patients';
 import { getUsersByIds } from './users';
@@ -34,6 +36,9 @@ import { timed } from './timing';
 
 /** A peer review row with its reviewer and specialty display names resolved. */
 export type PeerReview = Morbidit_peerreviews & { firstReviewerName: string; secondReviewerName: string; specialtyName: string };
+
+/** A CAPA action with owner/manager names resolved and its Linked Pitfalls (link rows to morbidit_morbiditypitfalls). */
+export type CapaAction = Morbidit_capaactionses & { ownerName?: string; managerName?: string; pitfallLinks: Morbidit_capaaction_pitfallses[] };
 
 export interface CaseBundle {
   case: Morbidit_morbiditycases;
@@ -46,7 +51,7 @@ export interface CaseBundle {
   mai: Morbidit_maiscorings | null;
   capa: Morbidit_capas | null;
   pitfalls: Morbidit_morbiditypitfallses[];
-  capaActions: (Morbidit_capaactionses & { ownerName?: string; managerName?: string })[];
+  capaActions: CapaAction[];
   physicianFeedback: Morbidit_physicianfeedbacks[];
   additionalRemarks: (Morbidit_additionalremarks & { userName?: string })[];
   /** Specialties selected in Meeting Scheduling (linking rows to crd04_specialties). */
@@ -209,10 +214,15 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
     (p) => (p._morbidit_responsibledepartment_value && !p.morbidit_responsibledepartmentname) || (p._morbidit_responsiblespecialty_value && !p.morbidit_responsiblespecialtyname)
   );
   const toNames = (rows: LookupOption[]) => Object.fromEntries(rows.map((r) => [r.id, r.name])) as Record<string, string>;
-  const [userNames, departmentNames, specialtyNames] = await Promise.all([
+  const capaActionIds = capaActions.map((a) => a.morbidit_capaactionsid);
+  const [userNames, departmentNames, specialtyNames, capaPitfallLinks] = await Promise.all([
     timed('Case bundle: user names', getUsersByIds(userIds)),
     needLookupNames ? loadDepartments().then(toNames).catch(() => ({} as Record<string, string>)) : Promise.resolve({} as Record<string, string>),
     needLookupNames ? loadSpecialties().then(toNames).catch(() => ({} as Record<string, string>)) : Promise.resolve({} as Record<string, string>),
+    timed(
+      'Case bundle: CAPA linked pitfalls',
+      fetchChunked<Morbidit_capaaction_pitfallses>((o) => Morbidit_capaaction_pitfallsesService.getAll(o), chunkFilter('_morbidit_capaaction_value', capaActionIds))
+    ),
   ]);
 
   for (const c of cases) {
@@ -259,6 +269,7 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
         ...a,
         ownerName: a._morbidit_taskowner_value ? userNames[a._morbidit_taskowner_value] : '',
         managerName: a._morbidit_directtaskownermanger_value ? userNames[a._morbidit_directtaskownermanger_value] : '',
+        pitfallLinks: capaPitfallLinks.filter((l) => l._morbidit_capaaction_value === a.morbidit_capaactionsid),
       })),
       physicianFeedback: appraisal ? physicianFeedback.filter((r) => r._morbidit_clinicalappraisal_value === appraisal.morbidit_clinicalappraisalid) : [],
       additionalRemarks: (appraisal ? additionalRemarks.filter((r) => r._morbidit_clinicalappraisal_value === appraisal.morbidit_clinicalappraisalid) : []).map((r) => ({

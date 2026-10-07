@@ -2,7 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { CAPA_STATUS, CAPA_TYPE, CAUSALITY_OP, DECISION_OUTCOME, DOCTOR_CATEGORY, ERRORTYPE, INDICATOR, OVERALL, TRIGGER_LABEL, boolLabel, labelOf } from '../../lib/optionSets';
 import { fmtDateTime, isoDate } from '../../lib/format';
-import { computeMAI } from '../../lib/maiEngine';
+import { computeMAI, pitfallLabel } from '../../lib/maiEngine';
 import type { CaseState } from './types';
 
 export function exportCaseReport(state: CaseState): void {
@@ -225,12 +225,16 @@ export function exportCaseReport(state: CaseState): void {
   kv('Committee Decisions & Agreed Actions', cp.morbidit_committeedecisionsagreedactions);
   subTable(
     'CAPA Actions',
-    ['Type', 'Decision Outcome', 'Action', 'Linked Pitfall', 'Owner', 'Deadline', 'Status'],
+    ['Type', 'Decision Outcome', 'Action', 'Linked Pitfalls', 'Owner', 'Deadline', 'Status'],
     (state.capaActions || []).map((a) => [
       labelOf(CAPA_TYPE, Number(a.morbidit_capaactiontype)),
       labelOf(DECISION_OUTCOME, Number(a.morbidit_decisionoutcome)),
       a.morbidit_action || '—',
-      labelOf(ERRORTYPE, Number(a.morbidit_linkedpitfall)),
+      a.pitfallLinks
+        .map((l) => state.pitfalls.find((p) => p.morbidit_morbiditypitfallsid === l._morbidit_pitfall_value))
+        .filter((p): p is NonNullable<typeof p> => !!p)
+        .map(pitfallLabel)
+        .join('\n') || '—',
       a.ownerName || '—',
       isoDate(a.morbidit_deadline) || '—',
       labelOf(CAPA_STATUS, Number(a.morbidit_capaactionstatus)),

@@ -113,6 +113,11 @@
           "entitySetName": "morbidit_morbidityattendee_userses",
           "logicalName": "morbidit_morbidityattendee_users",
           "isHidden": false
+        },
+        "capaaction_pitfalls": {
+          "entitySetName": "morbidit_capaaction_pitfallses",
+          "logicalName": "morbidit_capaaction_pitfalls",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

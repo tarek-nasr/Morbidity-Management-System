@@ -12,6 +12,11 @@ export interface PitfallLike {
   morbidit_responsiblespecialtyname?: string;
 }
 
+/** "Description — Contributing / Non-Contributing", used wherever a pitfall is picked or listed (e.g. CAPA Linked Pitfalls). */
+export function pitfallLabel(p: PitfallLike): string {
+  return `${p.morbidit_description || 'Pitfall'} — ${Number(p.morbidit_causality) === 415920000 ? 'Contributing' : 'Non-Contributing'}`;
+}
+
 export interface ScoredPitfall extends PitfallLike {
   score: number | null;
 }
