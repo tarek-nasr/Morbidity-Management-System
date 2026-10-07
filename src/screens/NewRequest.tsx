@@ -251,6 +251,8 @@ export default function NewRequest({ caseId, onDone }: Props) {
                       {p.ipd_patientcode ? ` · MRN ${p.ipd_patientcode}` : ''}
                       {p.ipd_mainspecialty ? ` · ${p.ipd_mainspecialty}` : ''}
                       {p.cpg_patientage ? ` · Age ${p.cpg_patientage}` : ''}
+                      {p.ipd_bu ? ` · BU ${p.ipd_bu}` : ''}
+                      {p.ipd_accommodationstartdate ? ` · Accommodation Start Date ${fmtDate(p.ipd_accommodationstartdate)}` : ''}
                     </div>
                   </div>
                 ))}
@@ -287,7 +289,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
                 <div className="npc-value">{patient.ipd_bu || '—'}</div>
               </div>
               <div className="npc-field">
-                <div className="npc-label">Admitted</div>
+                <div className="npc-label">Accommodation Start Date</div>
                 <div className="npc-value">{fmtDate(patient.ipd_accommodationstartdate)}</div>
               </div>
               <div className="npc-field">

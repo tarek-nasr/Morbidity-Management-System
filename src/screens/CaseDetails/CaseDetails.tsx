@@ -237,7 +237,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
 
   const c = state.caseRec;
   const p = state.patient;
-  const meta = [p?.sickleav_patientname, p?.ipd_patientcode ? `MRN ${p.ipd_patientcode}` : '', p?.ipd_mainspecialty, p?.ipd_accommodationstartdate ? `Admitted ${fmtDate(p.ipd_accommodationstartdate)}` : '']
+  const meta = [p?.sickleav_patientname, p?.ipd_patientcode ? `MRN ${p.ipd_patientcode}` : '', p?.ipd_mainspecialty, p?.ipd_bu ? `BU ${p.ipd_bu}` : '', p?.ipd_accommodationstartdate ? `Accommodation Start Date ${fmtDate(p.ipd_accommodationstartdate)}` : '']
     .filter(Boolean)
     .join(' · ');
   const trig = (c?.morbidit_morbiditytrigger || []).map((v) => TRIGGER_LABEL[parseInt(String(v), 10)]).filter(Boolean).join(' · ');
