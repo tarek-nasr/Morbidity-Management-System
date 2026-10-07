@@ -169,7 +169,7 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
   }
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Morbidity Cases');
-  const filename = `MorbidityOS_Export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `MM_Export_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(wb, filename);
   return cases.length;
 }

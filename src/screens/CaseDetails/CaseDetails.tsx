@@ -173,7 +173,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
     statusWriteInFlight.current = true;
     Morbidit_morbiditycasesService.update(caseId, { morbidit_morbiditystatus: status } as never)
       .then(() => setState((s) => (s && s.caseRec ? { ...s, caseRec: { ...s.caseRec, morbidit_morbiditystatus: status } as typeof s.caseRec } : s)))
-      .catch((e) => console.warn('[MorbidityOS] Could not update Morbidity Status', e))
+      .catch((e) => console.warn('[M&M] Could not update Morbidity Status', e))
       .finally(() => {
         statusWriteInFlight.current = false;
       });

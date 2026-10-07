@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "appId": "53676b34-66b6-4f1f-bf9f-105c2134fbdb",
-  "appDisplayName": "Morbidity",
+  "appDisplayName": "Morbidity and Mortality",
   "region": "prod",
   "appType": "CodeApp",
   "environmentId": "9ce6fb09-5b63-e9f4-9185-b707b4b3425e",

@@ -242,7 +242,7 @@ export function exportCaseReport(state: CaseState): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(150, 140, 130);
-    doc.text('MorbidityOS · Andalusia Healthcare Group', margin, pageH - 20);
+    doc.text('M&M — Morbidity and Mortality · Andalusia Healthcare Group', margin, pageH - 20);
     doc.text(`Page ${i} of ${pageCount}`, pageW - margin - 60, pageH - 20);
   }
 
