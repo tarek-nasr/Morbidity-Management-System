@@ -363,7 +363,7 @@
         },
         "morbidit_reasonforinvestigation": {
           "type": "string",
-          "title": "Reason for Investigation",
+          "title": "Identified Pitfalls / Reason for Discussion",
           "x-ms-dataverse-attribute": "morbidit_reasonforinvestigation",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_ReasonforInvestigation",

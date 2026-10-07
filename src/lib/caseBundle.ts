@@ -29,6 +29,7 @@ import type { Morbidit_morbidityattendee_userses } from '../generated/models/Mor
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from './patients';
 import { getUsersByIds } from './users';
+import { loadDepartments, loadSpecialties, type LookupOption } from './lookups';
 import { timed } from './timing';
 
 /** A peer review row with its reviewer and specialty display names resolved. */
@@ -203,7 +204,16 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
     ...meetingUsers.map((r) => r._morbidit_user_value),
   ].filter((v): v is string => !!v);
 
-  const userNames = await timed('Case bundle: user names', getUsersByIds(userIds));
+  // Pitfall lookup names normally come back on the row; fall back to the cached reference lists if not.
+  const needLookupNames = pitfalls.some(
+    (p) => (p._morbidit_responsibledepartment_value && !p.morbidit_responsibledepartmentname) || (p._morbidit_responsiblespecialty_value && !p.morbidit_responsiblespecialtyname)
+  );
+  const toNames = (rows: LookupOption[]) => Object.fromEntries(rows.map((r) => [r.id, r.name])) as Record<string, string>;
+  const [userNames, departmentNames, specialtyNames] = await Promise.all([
+    timed('Case bundle: user names', getUsersByIds(userIds)),
+    needLookupNames ? loadDepartments().then(toNames).catch(() => ({} as Record<string, string>)) : Promise.resolve({} as Record<string, string>),
+    needLookupNames ? loadSpecialties().then(toNames).catch(() => ({} as Record<string, string>)) : Promise.resolve({} as Record<string, string>),
+  ]);
 
   for (const c of cases) {
     const cid = c.morbidit_morbiditycaseid;
@@ -238,7 +248,13 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
       appraisal,
       mai,
       capa,
-      pitfalls: mai ? pitfalls.filter((p) => p._morbidit_maiscoring_value === mai.morbidit_maiscoringid) : [],
+      pitfalls: (mai ? pitfalls.filter((p) => p._morbidit_maiscoring_value === mai.morbidit_maiscoringid) : []).map((p) => ({
+        ...p,
+        morbidit_responsibledepartmentname:
+          p.morbidit_responsibledepartmentname || (p._morbidit_responsibledepartment_value ? departmentNames[p._morbidit_responsibledepartment_value] : undefined),
+        morbidit_responsiblespecialtyname:
+          p.morbidit_responsiblespecialtyname || (p._morbidit_responsiblespecialty_value ? specialtyNames[p._morbidit_responsiblespecialty_value] : undefined),
+      })),
       capaActions: (capa ? capaActions.filter((a) => a._morbidit_capa_value === capa.morbidit_capaid) : []).map((a) => ({
         ...a,
         ownerName: a._morbidit_taskowner_value ? userNames[a._morbidit_taskowner_value] : '',

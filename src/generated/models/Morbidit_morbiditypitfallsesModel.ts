@@ -37,7 +37,8 @@ export interface Morbidit_morbiditypitfallsesBase {
   "morbidit_MAIScoring@odata.bind"?: string;
   morbidit_morbiditypitfallsid: string;
   morbidit_name: string;
-  morbidit_responsibledepartment?: string;
+  "morbidit_ResponsibleDepartment@odata.bind"?: string;
+  "morbidit_ResponsibleSpecialty@odata.bind"?: string;
   overriddencreatedon?: string;
   statecode: Morbidit_morbiditypitfallsesstatecode;
   statuscode?: Morbidit_morbiditypitfallsesstatuscode;
@@ -59,6 +60,8 @@ export interface Morbidit_morbiditypitfallses extends Morbidit_morbiditypitfalls
   morbidit_causalityname?: string;
   morbidit_errortypename?: string;
   morbidit_maiscoringname?: string;
+  morbidit_responsibledepartmentname?: string;
+  morbidit_responsiblespecialtyname?: string;
   ownerid: string;
   owneridname: string;
   owneridtype: string;
@@ -77,6 +80,10 @@ export interface Morbidit_morbiditypitfallses extends Morbidit_morbiditypitfalls
   _modifiedonbehalfby_value?: string;
   morbidit_maiscoring?: object;
   _morbidit_maiscoring_value?: string;
+  morbidit_responsibledepartment?: object;
+  _morbidit_responsibledepartment_value?: string;
+  morbidit_responsiblespecialty?: object;
+  _morbidit_responsiblespecialty_value?: string;
   owningbusinessunit?: object;
   _owningbusinessunit_value?: string;
   owningteam?: object;

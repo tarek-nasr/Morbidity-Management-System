@@ -3,7 +3,7 @@ import type { Morbidit_maiscorings } from '../../generated/models/Morbidit_maisc
 import type { Morbidit_morbiditypitfallses } from '../../generated/models/Morbidit_morbiditypitfallsesModel';
 import { Morbidit_maiscoringsService } from '../../generated/services/Morbidit_maiscoringsService';
 import { Morbidit_morbiditypitfallsesService } from '../../generated/services/Morbidit_morbiditypitfallsesService';
-import { computeMAI } from '../../lib/maiEngine';
+import { computeMAI, type PitfallLike } from '../../lib/maiEngine';
 import { SEVERITY_META, PILLAR4, PHYS_LABELS, PRIOR_LABELS, COMO_LABELS, ERRORTYPE } from '../../lib/optionSets';
 import { useToast } from '../../lib/useToast';
 import { PitfallModal, type PitfallPayload } from './modals';
@@ -76,13 +76,16 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
     setEditing(null);
     setModalOpen(true);
   }
-  function openEdit(p: { morbidit_morbiditypitfallsid: string; morbidit_description?: string; morbidit_errortype?: number | string; morbidit_causality?: number | string; morbidit_responsibledepartment?: string }) {
+  function openEdit(p: PitfallLike) {
     setEditing({
       id: p.morbidit_morbiditypitfallsid,
       description: p.morbidit_description || '',
       errortype: p.morbidit_errortype != null ? Number(p.morbidit_errortype) : 415920000,
       causality: p.morbidit_causality != null ? Number(p.morbidit_causality) : 415920000,
-      department: p.morbidit_responsibledepartment || '',
+      departmentId: p._morbidit_responsibledepartment_value || '',
+      departmentName: p.morbidit_responsibledepartmentname || '',
+      specialtyId: p._morbidit_responsiblespecialty_value || '',
+      specialtyName: p.morbidit_responsiblespecialtyname || '',
     });
     setModalOpen(true);
   }
@@ -94,20 +97,34 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
         morbidit_description: payload.description,
         morbidit_errortype: payload.errortype,
         morbidit_causality: payload.causality,
-        morbidit_responsibledepartment: payload.department,
+        'morbidit_ResponsibleDepartment@odata.bind': payload.departmentId ? `/cr603_chklst_departmentses(${payload.departmentId})` : null,
+        'morbidit_ResponsibleSpecialty@odata.bind': payload.specialtyId ? `/crd04_specialtieses(${payload.specialtyId})` : null,
+      };
+      // Lookup values/names as Dataverse returns them on read, so the table shows the new values without a reload.
+      const lookupFields = {
+        _morbidit_responsibledepartment_value: payload.departmentId || undefined,
+        morbidit_responsibledepartmentname: payload.departmentName || undefined,
+        _morbidit_responsiblespecialty_value: payload.specialtyId || undefined,
+        morbidit_responsiblespecialtyname: payload.specialtyName || undefined,
       };
       if (payload.id) {
         await Morbidit_morbiditypitfallsesService.update(payload.id, data as never);
         const next: Morbidit_morbiditypitfallses[] = localPitfalls.map((p) =>
-          p.morbidit_morbiditypitfallsid === payload.id ? ({ ...p, ...data } as Morbidit_morbiditypitfallses) : p
+          p.morbidit_morbiditypitfallsid === payload.id ? ({ ...p, ...data, ...lookupFields } as Morbidit_morbiditypitfallses) : p
         );
         setLocalPitfalls(next);
         onSaved(local || ({} as Morbidit_maiscorings), next);
       } else {
         const { id } = await ensureMai(caseId, local);
-        const createPayload = { ...data, 'morbidit_MAIScoring@odata.bind': `/morbidit_maiscorings(${id})`, statecode: 0 };
+        const createPayload = {
+          ...data,
+          'morbidit_ResponsibleDepartment@odata.bind': data['morbidit_ResponsibleDepartment@odata.bind'] || undefined,
+          'morbidit_ResponsibleSpecialty@odata.bind': data['morbidit_ResponsibleSpecialty@odata.bind'] || undefined,
+          'morbidit_MAIScoring@odata.bind': `/morbidit_maiscorings(${id})`,
+          statecode: 0,
+        };
         const res = await Morbidit_morbiditypitfallsesService.create(createPayload as never);
-        const newRow = { ...data, morbidit_morbiditypitfallsid: res.data?.morbidit_morbiditypitfallsid || '' } as unknown as Morbidit_morbiditypitfallses;
+        const newRow = { ...data, ...lookupFields, morbidit_morbiditypitfallsid: res.data?.morbidit_morbiditypitfallsid || '' } as unknown as Morbidit_morbiditypitfallses;
         const next: Morbidit_morbiditypitfallses[] = [...localPitfalls, newRow];
         setLocalPitfalls(next);
         onSaved(local || ({} as Morbidit_maiscorings), next);
@@ -217,6 +234,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
               <th>Description</th>
               <th>Type / PW</th>
               <th>Department</th>
+              <th>Specialty</th>
               <th>Causality</th>
               <th style={{ textAlign: 'right' }}>Score</th>
               <th></th>
@@ -225,7 +243,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
           <tbody>
             {result.pitfalls.length === 0 ? (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={7}>
                   <div className="empty">
                     <div className="empty-title">No pitfalls</div>
                     <div className="empty-sub">Add contributing or non-contributing factors.</div>
@@ -243,7 +261,8 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
                     <td>
                       <span className="badge b-amber">{typeName}</span>
                     </td>
-                    <td>{p.morbidit_responsibledepartment || '—'}</td>
+                    <td>{p.morbidit_responsibledepartmentname || '—'}</td>
+                    <td>{p.morbidit_responsiblespecialtyname || '—'}</td>
                     <td>
                       <span className={'badge ' + (isContrib ? 'b-danger' : 'b-info')}>{isContrib ? 'Contributing' : 'Non-contrib'}</span>
                     </td>

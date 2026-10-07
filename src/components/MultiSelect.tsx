@@ -10,10 +10,12 @@ interface MultiSelectProps {
   searchable?: boolean;
   /** Display names when option values are record ids (e.g. Dataverse lookups). Values without an entry show as-is. */
   labels?: Record<string, string>;
+  /** Single-select: picking an option replaces the selection and closes the list; picking it again clears it. */
+  single?: boolean;
 }
 
-/** Checkbox multi-select dropdown used for BU/Specialty/Doctor/Diagnosis filters. */
-export default function MultiSelect({ placeholder, options, selected, onChange, searchable, labels }: MultiSelectProps) {
+/** Checkbox multi-select dropdown used for BU/Specialty/Doctor/Diagnosis filters (or a searchable single select with `single`). */
+export default function MultiSelect({ placeholder, options, selected, onChange, searchable, labels, single }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -41,7 +43,10 @@ export default function MultiSelect({ placeholder, options, selected, onChange, 
   const label = !selected.length ? placeholder : selected.length === 1 ? nameOf(selected[0]) : `${selected.length} selected`;
 
   function toggle(v: string) {
-    if (selected.includes(v)) onChange(selected.filter((x) => x !== v));
+    if (single) {
+      onChange(selected.includes(v) ? [] : [v]);
+      setOpen(false);
+    } else if (selected.includes(v)) onChange(selected.filter((x) => x !== v));
     else onChange([...selected, v]);
   }
 
@@ -77,7 +82,7 @@ export default function MultiSelect({ placeholder, options, selected, onChange, 
         ) : (
           filteredOptions.map((v) => (
             <label className="msel-item" key={v}>
-              <input type="checkbox" checked={selected.includes(v)} onChange={() => toggle(v)} />
+              <input type={single ? 'radio' : 'checkbox'} checked={selected.includes(v)} onChange={() => toggle(v)} />
               <span>{nameOf(v)}</span>
             </label>
           ))

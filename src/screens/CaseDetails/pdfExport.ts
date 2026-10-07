@@ -210,11 +210,12 @@ export function exportCaseReport(state: CaseState): void {
   ]);
   subTable(
     'Pitfall Register',
-    ['Description', 'Error Type', 'Department', 'Causality', 'Score'],
+    ['Description', 'Error Type', 'Department', 'Specialty', 'Causality', 'Score'],
     maiR.pitfalls.map((pf) => [
       pf.morbidit_description || '—',
       labelOf(ERRORTYPE, Number(pf.morbidit_errortype)),
-      pf.morbidit_responsibledepartment || '—',
+      pf.morbidit_responsibledepartmentname || '—',
+      pf.morbidit_responsiblespecialtyname || '—',
       Number(pf.morbidit_causality) === 415920000 ? 'Contributing' : 'Non-Contributing',
       pf.score ?? '—',
     ])

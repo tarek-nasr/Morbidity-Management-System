@@ -131,15 +131,16 @@ export default function NewRequest({ caseId, onDone }: Props) {
   const canSubmit = useMemo(() => {
     let ok = !!patient && investigationType !== null;
     if (ok && investigationType === 415920001) ok = triggers.length > 0;
-    if (ok && investigationType === 415920000) ok = criteria.length > 0;
+    // Case Review needs criteria and Identified Pitfalls / Reason for Discussion.
+    if (ok && investigationType === 415920000) ok = criteria.length > 0 && reason.trim() !== '';
     if (viewingExisting) ok = ok && hasChanged;
     return ok;
-  }, [patient, investigationType, triggers, criteria, viewingExisting, hasChanged]);
+  }, [patient, investigationType, triggers, criteria, reason, viewingExisting, hasChanged]);
 
   async function handleSubmit() {
     if (submitting || !patient || investigationType === null) return;
     if (reason.length > 2000) {
-      toast('Validation failed', 'Reason for Investigation exceeds the 2000 character limit.', 'alert');
+      toast('Validation failed', 'Identified Pitfalls / Reason for Discussion exceeds the 2000 character limit.', 'alert');
       return;
     }
     setSubmitting(true);
@@ -405,19 +406,20 @@ export default function NewRequest({ caseId, onDone }: Props) {
           <div className="nr-card">
             <div className="nr-card-header">
               <Icon name="edit" className="nr-card-icon" />
-              <span className="nr-card-title">Reason for Investigation</span>
+              <span className="nr-card-title">Identified Pitfalls / Reason for Discussion</span>
             </div>
             <p className="nr-card-desc">Provide clinical context. This forms part of the permanent case record.</p>
             <div className="nr-field">
               <label className="nr-field-label" htmlFor="reason-input">
-                Reason for Investigation
+                Identified Pitfalls / Reason for Discussion
+                {investigationType === 415920000 ? <span className="nr-required"> *</span> : null}
               </label>
               <textarea
                 className="nr-textarea"
                 id="reason-input"
                 rows={5}
                 maxLength={2000}
-                placeholder="Describe the suspected morbidity event in sufficient clinical detail — sequence of events, timeline, and why this case requires formal morbidity investigation…"
+                placeholder="Describe the identified pitfalls or why this case needs discussion — sequence of events, timeline, and the clinical concerns…"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />

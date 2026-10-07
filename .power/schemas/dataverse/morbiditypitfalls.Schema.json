@@ -269,9 +269,33 @@
           "type": "string",
           "title": "Responsible Department",
           "x-ms-dataverse-attribute": "morbidit_responsibledepartment",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_ResponsibleDepartment"
+        },
+        "morbidit_responsibledepartmentname": {
+          "type": "string",
+          "title": "morbidit_responsibledepartmentname",
+          "x-ms-dataverse-attribute": "morbidit_responsibledepartmentname",
           "x-ms-dataverse-type": "StringType",
-          "x-ms-schema-name": "morbidit_ResponsibleDepartment",
-          "maxLength": 2000
+          "x-ms-schema-name": "morbidit_ResponsibleDepartmentName",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
+        "morbidit_responsiblespecialty": {
+          "type": "string",
+          "title": "Responsible Specialty",
+          "x-ms-dataverse-attribute": "morbidit_responsiblespecialty",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_ResponsibleSpecialty"
+        },
+        "morbidit_responsiblespecialtyname": {
+          "type": "string",
+          "title": "morbidit_responsiblespecialtyname",
+          "x-ms-dataverse-attribute": "morbidit_responsiblespecialtyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_ResponsibleSpecialtyName",
+          "x-ms-read-only": true,
+          "maxLength": 850
         },
         "overriddencreatedon": {
           "type": "string",

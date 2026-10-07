@@ -6,7 +6,10 @@ export interface PitfallLike {
   morbidit_description?: string;
   morbidit_errortype?: number | string;
   morbidit_causality?: number | string;
-  morbidit_responsibledepartment?: string;
+  _morbidit_responsibledepartment_value?: string;
+  morbidit_responsibledepartmentname?: string;
+  _morbidit_responsiblespecialty_value?: string;
+  morbidit_responsiblespecialtyname?: string;
 }
 
 export interface ScoredPitfall extends PitfallLike {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ERRORTYPE, CAPA_TYPE, DECISION_OUTCOME, CAPA_STATUS } from '../../lib/optionSets';
 import { minDeadlineDate, isoDate } from '../../lib/format';
 import UserPicker from '../../components/UserPicker';
+import MultiSelect from '../../components/MultiSelect';
+import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import Icon from '../../components/Icon';
 
 /** Without `onClose` the dialog is mandatory: no × button. */
@@ -28,7 +30,12 @@ export interface PitfallPayload {
   description: string;
   errortype: number;
   causality: number;
-  department: string;
+  /** Responsible Department lookup (cr603_chklst_departments). */
+  departmentId: string;
+  departmentName: string;
+  /** Responsible Specialty lookup (crd04_specialties). */
+  specialtyId: string;
+  specialtyName: string;
 }
 
 export function PitfallModal({
@@ -45,24 +52,59 @@ export function PitfallModal({
   const [description, setDescription] = useState('');
   const [errortype, setErrortype] = useState('');
   const [causality, setCausality] = useState('');
-  const [department, setDepartment] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [specialtyId, setSpecialtyId] = useState('');
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
+  const [specialtyIds, setSpecialtyIds] = useState<string[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadDepartments()
+      .then((rows) => {
+        setDepartmentIds(rows.map((r) => r.id));
+        setNames((cur) => ({ ...cur, ...Object.fromEntries(rows.map((r) => [r.id, r.name])) }));
+      })
+      .catch(() => setDepartmentIds([]));
+    loadSpecialties()
+      .then((rows) => {
+        setSpecialtyIds(rows.map((r) => r.id));
+        setNames((cur) => ({ ...cur, ...Object.fromEntries(rows.map((r) => [r.id, r.name])) }));
+      })
+      .catch(() => setSpecialtyIds([]));
+  }, []);
 
   useEffect(() => {
     if (open) {
       setDescription(initial?.description || '');
       setErrortype(initial?.errortype != null ? String(initial.errortype) : '');
       setCausality(initial?.causality != null ? String(initial.causality) : '');
-      setDepartment(initial?.department || '');
+      setDepartmentId(initial?.departmentId || '');
+      setSpecialtyId(initial?.specialtyId || '');
+      // Saved values whose record is now inactive aren't in the option lists, so keep their names.
+      setNames((cur) => ({
+        ...(initial?.departmentId ? { [initial.departmentId]: initial.departmentName } : {}),
+        ...(initial?.specialtyId ? { [initial.specialtyId]: initial.specialtyName } : {}),
+        ...cur,
+      }));
     }
   }, [open, initial]);
 
   async function save() {
     if (!description.trim() || errortype === '' || causality === '') return;
-    if (description.length > 2000 || department.length > 2000) return;
+    if (description.length > 2000) return;
     setSaving(true);
     try {
-      await onSave({ id: initial?.id, description: description.trim(), errortype: parseInt(errortype, 10), causality: parseInt(causality, 10), department: department.trim() });
+      await onSave({
+        id: initial?.id,
+        description: description.trim(),
+        errortype: parseInt(errortype, 10),
+        causality: parseInt(causality, 10),
+        departmentId,
+        departmentName: departmentId ? names[departmentId] || '' : '',
+        specialtyId,
+        specialtyName: specialtyId ? names[specialtyId] || '' : '',
+      });
     } finally {
       setSaving(false);
     }
@@ -101,7 +143,27 @@ export function PitfallModal({
       </div>
       <div className="field">
         <label className="field-lbl">Responsible Department</label>
-        <input className="field-input" type="text" maxLength={2000} value={department} onChange={(e) => setDepartment(e.target.value)} />
+        <MultiSelect
+          single
+          searchable
+          placeholder="Select department…"
+          options={departmentIds}
+          labels={names}
+          selected={departmentId ? [departmentId] : []}
+          onChange={(v) => setDepartmentId(v[0] || '')}
+        />
+      </div>
+      <div className="field">
+        <label className="field-lbl">Responsible Specialty</label>
+        <MultiSelect
+          single
+          searchable
+          placeholder="Select specialty…"
+          options={specialtyIds}
+          labels={names}
+          selected={specialtyId ? [specialtyId] : []}
+          onChange={(v) => setSpecialtyId(v[0] || '')}
+        />
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
         <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
