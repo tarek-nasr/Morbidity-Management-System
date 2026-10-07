@@ -13,7 +13,7 @@ export async function loadCaseState(caseId: string): Promise<CaseState | null> {
     meetingDepartments: bundle.meetingDepartments,
     meetingUsers: bundle.meetingUsers,
     scenario: bundle.scenario,
-    peer: bundle.peer,
+    peers: bundle.peers,
     appraisal: bundle.appraisal,
     mai: bundle.mai,
     capa: bundle.capa,
@@ -21,7 +21,5 @@ export async function loadCaseState(caseId: string): Promise<CaseState | null> {
     capaActions: bundle.capaActions,
     physicianFeedback: bundle.physicianFeedback,
     additionalRemarks: bundle.additionalRemarks,
-    peerReviewerName: bundle.peerReviewerName,
-    secondPeerReviewerName: bundle.secondPeerReviewerName,
   };
 }

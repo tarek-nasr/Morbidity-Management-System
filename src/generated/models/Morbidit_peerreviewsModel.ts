@@ -82,6 +82,7 @@ export interface Morbidit_peerreviewsBase {
   morbidit_secondstandardofcareassessment?: string;
   morbidit_secondthereagapbetweenprocedureandpractice?: boolean;
   morbidit_secondwastheoutcomejudgedtobepreventable?: boolean;
+  "morbidit_Specialty@odata.bind"?: string;
   morbidit_standardofcareassessment?: string;
   morbidit_wastheoutcomejudgedtobepreventable?: boolean;
   overriddencreatedon?: string;
@@ -118,6 +119,7 @@ export interface Morbidit_peerreviews extends Morbidit_peerreviewsBase {
   morbidit_secondpeerrevieweryominame?: string;
   morbidit_secondthereagapbetweenprocedureandpracticename?: string;
   morbidit_secondwastheoutcomejudgedtobepreventablename?: string;
+  morbidit_specialtyname?: string;
   morbidit_wastheoutcomejudgedtobepreventablename?: string;
   ownerid: string;
   owneridname: string;
@@ -141,6 +143,8 @@ export interface Morbidit_peerreviews extends Morbidit_peerreviewsBase {
   _morbidit_morbiditycase_value?: string;
   morbidit_secondpeerreviewer?: object;
   _morbidit_secondpeerreviewer_value?: string;
+  morbidit_specialty?: object;
+  _morbidit_specialty_value?: string;
   owningbusinessunit?: object;
   _owningbusinessunit_value?: string;
   owningteam?: object;

@@ -16,7 +16,6 @@ export function exportCaseReport(state: CaseState): void {
   const p = state.patient || ({} as NonNullable<CaseState['patient']>);
   const at = state.attendee || ({} as NonNullable<CaseState['attendee']>);
   const sc = state.scenario || ({} as NonNullable<CaseState['scenario']>);
-  const pr = state.peer || ({} as NonNullable<CaseState['peer']>);
   const ap = state.appraisal || ({} as NonNullable<CaseState['appraisal']>);
   const cp = state.capa || ({} as NonNullable<CaseState['capa']>);
 
@@ -141,41 +140,48 @@ export function exportCaseReport(state: CaseState): void {
   kv('Clinical Decision Points', sc.morbidit_clinicaldecisionpoints);
   kv('Summary Narrative', sc.morbidit_summarynarrative);
 
-  sectionHeader('Peer Review — First');
-  const firstCatVal = pr.morbidit_doctorcategory ?? 415920000;
-  kv('Doctor Category', labelOf(DOCTOR_CATEGORY, firstCatVal));
-  kv('First Peer Reviewer', String(firstCatVal) === '415920001' ? pr.morbidit_firstpeerreviewertext : state.peerReviewerName);
-  kv('Clinical Management Assessment', pr.morbidit_clinicalmanagementassesment);
-  kv('Standard of Care Assessment', pr.morbidit_standardofcareassessment);
-  kv('Identified Clinical Pitfalls', pr.morbidit_identifiedclinicalpitfalls);
-  kvRow([
-    ['Outcome Judged Preventable?', boolLabel(pr.morbidit_wastheoutcomejudgedtobepreventable)],
-    ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_isthereagapbetweenproceduresandpractice)],
-  ]);
-  kv('Risk Reduction Strategies', pr.morbidit_riskreductionstrategies);
-  kvRow([
-    ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_causalityopinion)],
-    ['Overall Opinion', labelOf(OVERALL, pr.morbidit_overallopinion)],
-  ]);
-
-  if (pr.morbidit_requestsecondpeerreview === true) {
-    sectionHeader('Peer Review — Second');
-    const secondCatVal = pr.morbidit_seconddoctorcategory ?? 415920000;
-    kv('Doctor Category', labelOf(DOCTOR_CATEGORY, secondCatVal));
-    kv('Second Peer Reviewer', String(secondCatVal) === '415920001' ? pr.morbidit_secondpeerreviewertext : state.secondPeerReviewerName);
-    kv('Clinical Management Assessment', pr.morbidit_secondclinicalmanagementassessment);
-    kv('Standard of Care Assessment', pr.morbidit_secondstandardofcareassessment);
-    kv('Identified Clinical Pitfalls', pr.morbidit_secondidentifiedclinicalpitfalls);
-    kvRow([
-      ['Outcome Judged Preventable?', boolLabel(pr.morbidit_secondwastheoutcomejudgedtobepreventable)],
-      ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_secondthereagapbetweenprocedureandpractice)],
-    ]);
-    kv('Risk Reduction Strategies', pr.morbidit_secondriskreductionstrategies);
-    kvRow([
-      ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_secondcausalityopinion)],
-      ['Overall Opinion', labelOf(OVERALL, pr.morbidit_secondoverallopinion)],
-    ]);
+  if (!state.peers.length) {
+    sectionHeader('Peer Review');
+    kv('Peer Review', 'No peer review recorded');
   }
+  state.peers.forEach((pr) => {
+    const label = pr.specialtyName ? `Peer Review (${pr.specialtyName})` : 'Peer Review';
+    sectionHeader(`${label} — First`);
+    const firstCatVal = pr.morbidit_doctorcategory ?? 415920000;
+    kv('Doctor Category', labelOf(DOCTOR_CATEGORY, firstCatVal));
+    kv('First Peer Reviewer', pr.firstReviewerName);
+    kv('Clinical Management Assessment', pr.morbidit_clinicalmanagementassesment);
+    kv('Standard of Care Assessment', pr.morbidit_standardofcareassessment);
+    kv('Identified Clinical Pitfalls', pr.morbidit_identifiedclinicalpitfalls);
+    kvRow([
+      ['Outcome Judged Preventable?', boolLabel(pr.morbidit_wastheoutcomejudgedtobepreventable)],
+      ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_isthereagapbetweenproceduresandpractice)],
+    ]);
+    kv('Risk Reduction Strategies', pr.morbidit_riskreductionstrategies);
+    kvRow([
+      ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_causalityopinion)],
+      ['Overall Opinion', labelOf(OVERALL, pr.morbidit_overallopinion)],
+    ]);
+
+    if (pr.morbidit_requestsecondpeerreview === true) {
+      sectionHeader(`${label} — Second`);
+      const secondCatVal = pr.morbidit_seconddoctorcategory ?? 415920000;
+      kv('Doctor Category', labelOf(DOCTOR_CATEGORY, secondCatVal));
+      kv('Second Peer Reviewer', pr.secondReviewerName);
+      kv('Clinical Management Assessment', pr.morbidit_secondclinicalmanagementassessment);
+      kv('Standard of Care Assessment', pr.morbidit_secondstandardofcareassessment);
+      kv('Identified Clinical Pitfalls', pr.morbidit_secondidentifiedclinicalpitfalls);
+      kvRow([
+        ['Outcome Judged Preventable?', boolLabel(pr.morbidit_secondwastheoutcomejudgedtobepreventable)],
+        ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_secondthereagapbetweenprocedureandpractice)],
+      ]);
+      kv('Risk Reduction Strategies', pr.morbidit_secondriskreductionstrategies);
+      kvRow([
+        ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_secondcausalityopinion)],
+        ['Overall Opinion', labelOf(OVERALL, pr.morbidit_secondoverallopinion)],
+      ]);
+    }
+  });
 
   sectionHeader('Clinical Appraisal');
   kv('Literature Review of Published Evidence', ap.morbidit_literaturereviewofpublishedevidence);

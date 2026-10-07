@@ -1,3 +1,4 @@
+import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
 import type { CaseState, TabId } from './types';
 import { has } from './types';
 
@@ -35,6 +36,37 @@ export function addWorkingHours(start: Date, hours: number): Date {
   return t;
 }
 
+/** Whether one peer review has every required First field, and the Second fields when a second review was requested. */
+export function isPeerReviewComplete(p: Morbidit_peerreviews): boolean {
+  const firstCat = p.morbidit_doctorcategory ?? 415920000;
+  if (String(firstCat) === '415920001') {
+    if (!has(p.morbidit_firstpeerreviewertext)) return false;
+  } else if (!p._morbidit_firstpeerreviewer_value) return false;
+  if (!has(p.morbidit_clinicalmanagementassesment)) return false;
+  if (!has(p.morbidit_standardofcareassessment)) return false;
+  if (!has(p.morbidit_identifiedclinicalpitfalls)) return false;
+  if (p.morbidit_wastheoutcomejudgedtobepreventable !== true && p.morbidit_wastheoutcomejudgedtobepreventable !== false) return false;
+  if (p.morbidit_isthereagapbetweenproceduresandpractice !== true && p.morbidit_isthereagapbetweenproceduresandpractice !== false) return false;
+  if (!has(p.morbidit_riskreductionstrategies)) return false;
+  if (p.morbidit_causalityopinion == null) return false;
+  if (p.morbidit_overallopinion == null) return false;
+  if (p.morbidit_requestsecondpeerreview === true) {
+    const secondCat = p.morbidit_seconddoctorcategory ?? 415920000;
+    if (String(secondCat) === '415920001') {
+      if (!has(p.morbidit_secondpeerreviewertext)) return false;
+    } else if (!p._morbidit_secondpeerreviewer_value) return false;
+    if (!has(p.morbidit_secondclinicalmanagementassessment)) return false;
+    if (!has(p.morbidit_secondstandardofcareassessment)) return false;
+    if (!has(p.morbidit_secondidentifiedclinicalpitfalls)) return false;
+    if (p.morbidit_secondwastheoutcomejudgedtobepreventable !== true && p.morbidit_secondwastheoutcomejudgedtobepreventable !== false) return false;
+    if (p.morbidit_secondthereagapbetweenprocedureandpractice !== true && p.morbidit_secondthereagapbetweenprocedureandpractice !== false) return false;
+    if (!has(p.morbidit_secondriskreductionstrategies)) return false;
+    if (p.morbidit_secondcausalityopinion == null) return false;
+    if (p.morbidit_secondoverallopinion == null) return false;
+  }
+  return true;
+}
+
 /** Whether a Case Details tab has all of its required data entered and saved. */
 export function isTabComplete(state: CaseState, tab: TabId): boolean {
   if (tab === 'meeting') {
@@ -44,35 +76,8 @@ export function isTabComplete(state: CaseState, tab: TabId): boolean {
   }
   if (tab === 'scenario') return !!(state.scenario && has(state.scenario.morbidit_admissiontimelinechronological));
   if (tab === 'peer') {
-    const p = state.peer;
-    if (!p) return false;
-    const firstCat = p.morbidit_doctorcategory ?? 415920000;
-    if (String(firstCat) === '415920001') {
-      if (!has(p.morbidit_firstpeerreviewertext)) return false;
-    } else if (!p._morbidit_firstpeerreviewer_value) return false;
-    if (!has(p.morbidit_clinicalmanagementassesment)) return false;
-    if (!has(p.morbidit_standardofcareassessment)) return false;
-    if (!has(p.morbidit_identifiedclinicalpitfalls)) return false;
-    if (p.morbidit_wastheoutcomejudgedtobepreventable !== true && p.morbidit_wastheoutcomejudgedtobepreventable !== false) return false;
-    if (p.morbidit_isthereagapbetweenproceduresandpractice !== true && p.morbidit_isthereagapbetweenproceduresandpractice !== false) return false;
-    if (!has(p.morbidit_riskreductionstrategies)) return false;
-    if (p.morbidit_causalityopinion == null) return false;
-    if (p.morbidit_overallopinion == null) return false;
-    if (p.morbidit_requestsecondpeerreview === true) {
-      const secondCat = p.morbidit_seconddoctorcategory ?? 415920000;
-      if (String(secondCat) === '415920001') {
-        if (!has(p.morbidit_secondpeerreviewertext)) return false;
-      } else if (!p._morbidit_secondpeerreviewer_value) return false;
-      if (!has(p.morbidit_secondclinicalmanagementassessment)) return false;
-      if (!has(p.morbidit_secondstandardofcareassessment)) return false;
-      if (!has(p.morbidit_secondidentifiedclinicalpitfalls)) return false;
-      if (p.morbidit_secondwastheoutcomejudgedtobepreventable !== true && p.morbidit_secondwastheoutcomejudgedtobepreventable !== false) return false;
-      if (p.morbidit_secondthereagapbetweenprocedureandpractice !== true && p.morbidit_secondthereagapbetweenprocedureandpractice !== false) return false;
-      if (!has(p.morbidit_secondriskreductionstrategies)) return false;
-      if (p.morbidit_secondcausalityopinion == null) return false;
-      if (p.morbidit_secondoverallopinion == null) return false;
-    }
-    return true;
+    // Not every specialty needs a review: one complete peer review on any specialty completes the tab.
+    return state.peers.some(isPeerReviewComplete);
   }
   if (tab === 'appraisal') {
     const ap = state.appraisal;

@@ -184,6 +184,9 @@ svg.icon.icon-spin{animation:spin .8s linear infinite;}
 .meet-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;}
 .field .meet-chips{margin:8px 0 0;}
 .meet-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--r-pill);font:600 11px var(--sans);background:var(--gold-soft);color:var(--gold-dark);border:1px solid rgba(165,132,91,.25);}
+.peer-specialty-tabs{display:flex;flex-wrap:wrap;gap:8px;}
+.peer-specialty-tabs .ftab.active .badge{background:rgba(255,255,255,.18);color:#fff;}
+.peer-progress{font:600 12px var(--sans);color:var(--muted);}
 .meet-chip-dept{background:var(--green-soft);color:var(--green-dark);border-color:var(--brand-green-200);}
 .meet-chip-user{background:var(--surface-hover);color:var(--text-primary);border-color:var(--border);}
 .meet-chip-x{background:none;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0;margin-left:6px;opacity:.7;}

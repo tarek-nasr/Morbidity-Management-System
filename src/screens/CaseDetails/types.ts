@@ -1,7 +1,7 @@
 import type { Morbidit_morbiditycases } from '../../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_morbidityattendees } from '../../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_casescenariosModel';
-import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
+import type { PeerReview } from '../../lib/caseBundle';
 import type { Morbidit_clinicalappraisals } from '../../generated/models/Morbidit_clinicalappraisalsModel';
 import type { Morbidit_maiscorings } from '../../generated/models/Morbidit_maiscoringsModel';
 import type { Morbidit_capas } from '../../generated/models/Morbidit_capasModel';
@@ -23,7 +23,7 @@ export interface CaseState {
   meetingDepartments: Morbidit_morbidityattendee_departments[];
   meetingUsers: Morbidit_morbidityattendee_userses[];
   scenario: Morbidit_casescenarios | null;
-  peer: Morbidit_peerreviews | null;
+  peers: PeerReview[];
   appraisal: Morbidit_clinicalappraisals | null;
   mai: Morbidit_maiscorings | null;
   capa: Morbidit_capas | null;
@@ -31,8 +31,6 @@ export interface CaseState {
   capaActions: (Morbidit_capaactionses & { ownerName?: string; managerName?: string })[];
   physicianFeedback: Morbidit_physicianfeedbacks[];
   additionalRemarks: (Morbidit_additionalremarks & { userName?: string })[];
-  peerReviewerName: string;
-  secondPeerReviewerName: string;
 }
 
 export type TabId = 'overview' | 'meeting' | 'scenario' | 'peer' | 'appraisal' | 'mai' | 'capa';

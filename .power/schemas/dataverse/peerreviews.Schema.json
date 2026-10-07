@@ -666,6 +666,22 @@
           "x-ms-schema-name": "morbidit_secondwastheoutcomejudgedtobepreventableName",
           "x-ms-read-only": true
         },
+        "morbidit_specialty": {
+          "type": "string",
+          "title": "Specialty",
+          "x-ms-dataverse-attribute": "morbidit_specialty",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_Specialty"
+        },
+        "morbidit_specialtyname": {
+          "type": "string",
+          "title": "morbidit_specialtyname",
+          "x-ms-dataverse-attribute": "morbidit_specialtyname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_SpecialtyName",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
         "morbidit_standardofcareassessment": {
           "type": "string",
           "title": "Standard of Care Assessment",

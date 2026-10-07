@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
-import { loadCaseBundles } from './caseBundle';
+import { loadCaseBundles, type PeerReview } from './caseBundle';
 import { splitDiagnoses, isoDate, fmtDateTime } from './format';
 import {
   CAPA_STATUS,
@@ -46,7 +46,7 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
     const p = c.patient || b?.patient || null;
     const at = b?.attendee || null;
     const sc = b?.scenario || null;
-    const pr = b?.peer || null;
+    const peers = b?.peers || [];
     const ap = b?.appraisal || null;
     const m = b?.mai || null;
     const cp = b?.capa || null;
@@ -80,10 +80,11 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
     const arList = b?.additionalRemarks || [];
     const additionalRemarksSummary = arList.map((r, i) => `${i + 1}) ${r.userName || ''}: ${r.morbidit_userfeedback || ''}`).join(' | ');
 
-    const firstCat = pr?.morbidit_doctorcategory ?? 415920000;
-    const firstReviewer = String(firstCat) === '415920001' ? pr?.morbidit_firstpeerreviewertext || '' : b?.peerReviewerName || '';
-    const secondCat = pr?.morbidit_seconddoctorcategory ?? 415920000;
-    const secondReviewer = String(secondCat) === '415920001' ? pr?.morbidit_secondpeerreviewertext || '' : b?.secondPeerReviewerName || '';
+    // One peer review per specialty: each Peer column lists "Specialty: value" for every review on the case.
+    const peerCol = (fn: (pr: PeerReview) => string | number | undefined | null) =>
+      peers.map((pr) => (pr.specialtyName ? `${pr.specialtyName}: ${fn(pr) || '—'}` : String(fn(pr) ?? ''))).join(' | ');
+    const secondCol = (fn: (pr: PeerReview) => string | number | undefined | null) =>
+      peerCol((pr) => (pr.morbidit_requestsecondpeerreview === true ? fn(pr) : ''));
 
     return {
       'Case ID': c.morbidit_name || '',
@@ -107,27 +108,28 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
       'Scenario: Admission Timeline': sc?.morbidit_admissiontimelinechronological || '',
       'Scenario: Clinical Decision Points': sc?.morbidit_clinicaldecisionpoints || '',
       'Scenario: Summary Narrative': sc?.morbidit_summarynarrative || '',
-      'Peer: Doctor Category': labelOf(DOCTOR_CATEGORY, Number(firstCat)),
-      'Peer: First Reviewer': firstReviewer,
-      'Peer: Clinical Management Assessment': pr?.morbidit_clinicalmanagementassesment || '',
-      'Peer: Standard of Care Assessment': pr?.morbidit_standardofcareassessment || '',
-      'Peer: Identified Clinical Pitfalls': pr?.morbidit_identifiedclinicalpitfalls || '',
-      'Peer: Outcome Judged Preventable?': boolLabel(pr?.morbidit_wastheoutcomejudgedtobepreventable),
-      'Peer: Gap Between Procedures & Practice?': boolLabel(pr?.morbidit_isthereagapbetweenproceduresandpractice),
-      'Peer: Risk Reduction Strategies': pr?.morbidit_riskreductionstrategies || '',
-      'Peer: Causality Opinion': labelOf(CAUSALITY_OP, Number(pr?.morbidit_causalityopinion)),
-      'Peer: Overall Opinion': labelOf(OVERALL, Number(pr?.morbidit_overallopinion)),
-      'Peer: Request Second Review?': boolLabel(pr?.morbidit_requestsecondpeerreview),
-      'Peer 2nd: Doctor Category': pr?.morbidit_requestsecondpeerreview === true ? labelOf(DOCTOR_CATEGORY, Number(secondCat)) : '',
-      'Peer 2nd: Reviewer': pr?.morbidit_requestsecondpeerreview === true ? secondReviewer : '',
-      'Peer 2nd: Clinical Management Assessment': pr?.morbidit_secondclinicalmanagementassessment || '',
-      'Peer 2nd: Standard of Care Assessment': pr?.morbidit_secondstandardofcareassessment || '',
-      'Peer 2nd: Identified Clinical Pitfalls': pr?.morbidit_secondidentifiedclinicalpitfalls || '',
-      'Peer 2nd: Outcome Judged Preventable?': boolLabel(pr?.morbidit_secondwastheoutcomejudgedtobepreventable),
-      'Peer 2nd: Gap Between Procedures & Practice?': boolLabel(pr?.morbidit_secondthereagapbetweenprocedureandpractice),
-      'Peer 2nd: Risk Reduction Strategies': pr?.morbidit_secondriskreductionstrategies || '',
-      'Peer 2nd: Causality Opinion': labelOf(CAUSALITY_OP, Number(pr?.morbidit_secondcausalityopinion)),
-      'Peer 2nd: Overall Opinion': labelOf(OVERALL, Number(pr?.morbidit_secondoverallopinion)),
+      'Peer: Specialty': peers.map((pr) => pr.specialtyName || 'No specialty').join(' | '),
+      'Peer: Doctor Category': peerCol((pr) => labelOf(DOCTOR_CATEGORY, Number(pr.morbidit_doctorcategory ?? 415920000))),
+      'Peer: First Reviewer': peerCol((pr) => pr.firstReviewerName),
+      'Peer: Clinical Management Assessment': peerCol((pr) => pr.morbidit_clinicalmanagementassesment),
+      'Peer: Standard of Care Assessment': peerCol((pr) => pr.morbidit_standardofcareassessment),
+      'Peer: Identified Clinical Pitfalls': peerCol((pr) => pr.morbidit_identifiedclinicalpitfalls),
+      'Peer: Outcome Judged Preventable?': peerCol((pr) => boolLabel(pr.morbidit_wastheoutcomejudgedtobepreventable)),
+      'Peer: Gap Between Procedures & Practice?': peerCol((pr) => boolLabel(pr.morbidit_isthereagapbetweenproceduresandpractice)),
+      'Peer: Risk Reduction Strategies': peerCol((pr) => pr.morbidit_riskreductionstrategies),
+      'Peer: Causality Opinion': peerCol((pr) => labelOf(CAUSALITY_OP, Number(pr.morbidit_causalityopinion))),
+      'Peer: Overall Opinion': peerCol((pr) => labelOf(OVERALL, Number(pr.morbidit_overallopinion))),
+      'Peer: Request Second Review?': peerCol((pr) => boolLabel(pr.morbidit_requestsecondpeerreview)),
+      'Peer 2nd: Doctor Category': secondCol((pr) => labelOf(DOCTOR_CATEGORY, Number(pr.morbidit_seconddoctorcategory ?? 415920000))),
+      'Peer 2nd: Reviewer': secondCol((pr) => pr.secondReviewerName),
+      'Peer 2nd: Clinical Management Assessment': secondCol((pr) => pr.morbidit_secondclinicalmanagementassessment),
+      'Peer 2nd: Standard of Care Assessment': secondCol((pr) => pr.morbidit_secondstandardofcareassessment),
+      'Peer 2nd: Identified Clinical Pitfalls': secondCol((pr) => pr.morbidit_secondidentifiedclinicalpitfalls),
+      'Peer 2nd: Outcome Judged Preventable?': secondCol((pr) => boolLabel(pr.morbidit_secondwastheoutcomejudgedtobepreventable)),
+      'Peer 2nd: Gap Between Procedures & Practice?': secondCol((pr) => boolLabel(pr.morbidit_secondthereagapbetweenprocedureandpractice)),
+      'Peer 2nd: Risk Reduction Strategies': secondCol((pr) => pr.morbidit_secondriskreductionstrategies),
+      'Peer 2nd: Causality Opinion': secondCol((pr) => labelOf(CAUSALITY_OP, Number(pr.morbidit_secondcausalityopinion))),
+      'Peer 2nd: Overall Opinion': secondCol((pr) => labelOf(OVERALL, Number(pr.morbidit_secondoverallopinion))),
       'Appraisal: Literature Review': ap?.morbidit_literaturereviewofpublishedevidence || '',
       'Appraisal: Indicator Status': labelOf(INDICATOR, Number(ap?.morbidit_indicatorstatus)),
       'Appraisal: Justification / Context': ap?.morbidit_justificationcontext || '',

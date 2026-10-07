@@ -451,3 +451,39 @@ export function DelayReasonModal({ open, onLeave, onSave }: { open: boolean; onL
     </Modal>
   );
 }
+
+/** In-app replacement for window.confirm, styled like the other Case Details dialogs. */
+export function ConfirmModal({
+  open,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = 'Cancel',
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal open={open} title={title} onClose={onCancel}>
+      <div className="delay-callout">
+        <Icon name="alertTriangle" />
+        <span>{message}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
+          {cancelLabel}
+        </button>
+        <button className="btn btn-primary" style={{ flex: 1 }} onClick={onConfirm}>
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}

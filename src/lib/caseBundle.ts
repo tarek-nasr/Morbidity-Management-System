@@ -31,12 +31,16 @@ import { getPatientsByIds } from './patients';
 import { getUsersByIds } from './users';
 import { timed } from './timing';
 
+/** A peer review row with its reviewer and specialty display names resolved. */
+export type PeerReview = Morbidit_peerreviews & { firstReviewerName: string; secondReviewerName: string; specialtyName: string };
+
 export interface CaseBundle {
   case: Morbidit_morbiditycases;
   patient: Ipd_visits | null;
   attendee: Morbidit_morbidityattendees | null;
   scenario: Morbidit_casescenarios | null;
-  peer: Morbidit_peerreviews | null;
+  /** One peer review per Meeting Scheduling specialty (linked via morbidit_specialty). */
+  peers: PeerReview[];
   appraisal: Morbidit_clinicalappraisals | null;
   mai: Morbidit_maiscorings | null;
   capa: Morbidit_capas | null;
@@ -49,8 +53,6 @@ export interface CaseBundle {
   /** Departments selected in Meeting Scheduling (linking rows to cr603_chklst_departments). */
   meetingDepartments: Morbidit_morbidityattendee_departments[];
   meetingUsers: Morbidit_morbidityattendee_userses[];
-  peerReviewerName: string;
-  secondPeerReviewerName: string;
 }
 
 function chunkFilter(field: string, ids: string[], chunkSize = 40): string[] {
@@ -117,7 +119,7 @@ export async function loadCaseList(): Promise<{ cases: Morbidit_morbiditycases[]
 }
 
 /**
- * Resolves the first peer reviewer's name per case. Only used for search matching, so it loads
+ * Resolves the first peer reviewers' names per case (joined, one per specialty review). Only used for search matching, so it loads
  * after the table has rendered, and failures degrade quietly to an empty map.
  */
 export async function loadPeerReviewerNames(caseIds: string[]): Promise<Record<string, string>> {
@@ -135,7 +137,7 @@ export async function loadPeerReviewerNames(caseIds: string[]): Promise<Record<s
     peerRows.forEach((p) => {
       const cid = p._morbidit_morbiditycase_value;
       const name = p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] : '';
-      if (cid && name) names[cid] = name;
+      if (cid && name) names[cid] = names[cid] ? `${names[cid]}; ${name}` : name;
     });
     return names;
   } catch {
@@ -205,18 +207,18 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
 
   for (const c of cases) {
     const cid = c.morbidit_morbiditycaseid;
-    const peer = peers.find((p) => p._morbidit_morbiditycase_value === cid) || null;
     const mai = mais.find((m) => m._morbidit_morbiditycase_value === cid) || null;
     const capa = capas.find((c2) => c2._morbidit_morbiditycase_value === cid) || null;
     const appraisal = appraisals.find((a) => a._morbidit_morbiditycase_value === cid) || null;
     const attendee = attendees.find((a) => a._morbidit_morbiditycase_value === cid) || null;
     const attendeeId = attendee?.morbidit_morbidityattendeeid;
+    const caseSpecialties = attendeeId ? meetingSpecialties.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [];
 
     out[cid] = {
       case: c,
       patient: c._morbidit_patient_value ? patients[c._morbidit_patient_value] || null : null,
       attendee,
-      meetingSpecialties: attendeeId ? meetingSpecialties.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
+      meetingSpecialties: caseSpecialties,
       meetingDepartments: attendeeId ? meetingDepartments.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : [],
       // The lookup's display name isn't returned on these rows, so resolve it from systemusers.
       meetingUsers: (attendeeId ? meetingUsers.filter((r) => r._morbidit_morbidityattendee_value === attendeeId) : []).map((r) => ({
@@ -224,7 +226,15 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
         morbidit_username: (r._morbidit_user_value && userNames[r._morbidit_user_value]) || r.morbidit_username || r.morbidit_name,
       })),
       scenario: scenarios.find((s) => s._morbidit_morbiditycase_value === cid) || null,
-      peer,
+      peers: peers
+        .filter((p) => p._morbidit_morbiditycase_value === cid)
+        .map((p) => ({
+          ...p,
+          firstReviewerName: p._morbidit_firstpeerreviewer_value ? userNames[p._morbidit_firstpeerreviewer_value] || '' : p.morbidit_firstpeerreviewertext || '',
+          secondReviewerName: p._morbidit_secondpeerreviewer_value ? userNames[p._morbidit_secondpeerreviewer_value] || '' : p.morbidit_secondpeerreviewertext || '',
+          specialtyName:
+            caseSpecialties.find((r) => r._morbidit_specialties_value === p._morbidit_specialty_value)?.morbidit_specialtiesname || p.morbidit_specialtyname || '',
+        })),
       appraisal,
       mai,
       capa,
@@ -239,8 +249,6 @@ export async function loadCaseBundles(caseIds: string[]): Promise<Record<string,
         ...r,
         userName: r._morbidit_username_value ? userNames[r._morbidit_username_value] : '',
       })),
-      peerReviewerName: peer?._morbidit_firstpeerreviewer_value ? userNames[peer._morbidit_firstpeerreviewer_value] || '' : peer?.morbidit_firstpeerreviewertext || '',
-      secondPeerReviewerName: peer?._morbidit_secondpeerreviewer_value ? userNames[peer._morbidit_secondpeerreviewer_value] || '' : peer?.morbidit_secondpeerreviewertext || '',
     };
   }
 

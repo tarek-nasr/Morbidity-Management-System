@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Morbidit_morbidityattendees } from '../../generated/models/Morbidit_morbidityattendeesModel';
 import type { Morbidit_casescenarios } from '../../generated/models/Morbidit_casescenariosModel';
-import type { Morbidit_peerreviews } from '../../generated/models/Morbidit_peerreviewsModel';
+import type { PeerReview } from '../../lib/caseBundle';
 import type { Morbidit_clinicalappraisals } from '../../generated/models/Morbidit_clinicalappraisalsModel';
 import type { Morbidit_capas } from '../../generated/models/Morbidit_capasModel';
 import { Morbidit_morbiditycasesmorbidit_morbiditystatus as MORBIDITY_STATUS } from '../../generated/models/Morbidit_morbiditycasesModel';
@@ -22,7 +22,7 @@ import type { Morbidit_morbidityattendee_userses } from '../../generated/models/
 import MultiSelect from '../../components/MultiSelect';
 import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import { loadCaseState } from './dataLoad';
-import { CAPA_ACTION_CLOSED, MORBIDITY_STATUS as STATUS_VALUE, OVERDUE_LOCKED_TABS, computeMorbidityStatus, isTabComplete } from './caseStatus';
+import { CAPA_ACTION_CLOSED, MORBIDITY_STATUS as STATUS_VALUE, OVERDUE_LOCKED_TABS, computeMorbidityStatus, isPeerReviewComplete, isTabComplete } from './caseStatus';
 import { Morbidit_morbiditycasesService } from '../../generated/services/Morbidit_morbiditycasesService';
 import type { CaseState, TabId } from './types';
 import { TABS } from './types';
@@ -43,7 +43,7 @@ import UserPicker from '../../components/UserPicker';
 import MultiUserPicker from '../../components/MultiUserPicker';
 import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
-import { CapaActionModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
+import { CapaActionModal, ConfirmModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { exportCaseReport } from './pdfExport';
 
 /** How often the Overview tab re-fetches the case while it is open and the page is visible. */
@@ -302,6 +302,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
           caseId={caseId}
           attendee={state.attendee}
           specialtyLinks={state.meetingSpecialties}
+          peers={state.peers}
           departmentLinks={state.meetingDepartments}
           userLinks={state.meetingUsers}
           onSaved={(a, meetingSpecialties, meetingDepartments, meetingUsers) =>
@@ -315,10 +316,20 @@ export default function CaseDetails({ caseId, onBack }: Props) {
       {activeTab === 'peer' && (
         <PeerPanel
           caseId={caseId}
-          peer={state.peer}
-          peerReviewerName={state.peerReviewerName}
-          secondPeerReviewerName={state.secondPeerReviewerName}
-          onSaved={(peer, name1, name2) => setState((s) => (s ? { ...s, peer, peerReviewerName: name1, secondPeerReviewerName: name2 } : s))}
+          peers={state.peers}
+          meetingSpecialties={state.meetingSpecialties}
+          onSaved={(peer) =>
+            setState((s) =>
+              s
+                ? {
+                    ...s,
+                    peers: s.peers.some((p) => p.morbidit_peerreviewid === peer.morbidit_peerreviewid)
+                      ? s.peers.map((p) => (p.morbidit_peerreviewid === peer.morbidit_peerreviewid ? peer : p))
+                      : [...s.peers, peer],
+                  }
+                : s
+            )
+          }
         />
       )}
       {activeTab === 'appraisal' && <AppraisalPanel state={state} setState={setState} />}
@@ -348,7 +359,7 @@ function OverviewPanel({
   const sev = state.mai?.morbidit_severityofmorbiditys != null ? SEVERITY_META.find((m) => m[0] === state.mai!.morbidit_severityofmorbiditys)?.[2] : null;
   const soi = state.mai?.morbidit_totalsoiscore;
   const meetingTxt = state.attendee?.morbidit_schedulemeeting ? fmtDateTime(state.attendee.morbidit_schedulemeeting) : 'Pending';
-  const peerName = state.peerReviewerName || (state.peer ? 'Assigned' : 'Not yet assigned');
+  const peerNames = state.peers.map((p) => p.firstReviewerName).filter(Boolean).join('; ');
   const statusTxt = status != null ? MORBIDITY_STATUS[status as keyof typeof MORBIDITY_STATUS] : null;
   const delayReason = state.caseRec?.morbidit_delayreason;
   // CAPA Closure % = Closed CAPA actions / all CAPA actions on the case.
@@ -378,7 +389,7 @@ function OverviewPanel({
       <div className="ov-grid">
         {card('listCheck', 'Morbidity Status', statusTxt || 'Not set', !statusTxt)}
         {card('doctor', 'Treating Physician', p?.ipd_doctorname || '—', !p?.ipd_doctorname)}
-        {card('eye', 'Peer Reviewer', peerName || 'Not yet assigned', !state.peerReviewerName)}
+        {card('eye', 'Peer Reviewer', peerNames || (state.peers.length ? 'Assigned' : 'Not yet assigned'), !peerNames)}
         {card('calendarCheck', 'Meeting Scheduled', meetingTxt, !state.attendee?.morbidit_schedulemeeting)}
         {card('alertTriangle', 'Severity', sev || 'Pending classification', !sev)}
         {card('chart', 'SOI Score', soi != null ? soi : 'Pending', soi == null)}
@@ -407,11 +418,14 @@ function MeetingPanel({
   specialtyLinks,
   departmentLinks,
   userLinks,
+  peers,
   onSaved,
 }: {
   caseId: string;
   attendee: Morbidit_morbidityattendees | null;
   specialtyLinks: Morbidit_morbidityattendee_specialtieses[];
+  /** Peer reviews on the case: a specialty that already has one can't be unselected. */
+  peers: PeerReview[];
   departmentLinks: Morbidit_morbidityattendee_departments[];
   userLinks: Morbidit_morbidityattendee_userses[];
   onSaved: (
@@ -500,6 +514,16 @@ function MeetingPanel({
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       setFeedback(`Required: ${missing.join('; ')}`);
+      setError(true);
+      return;
+    }
+    const reviewedRemoved = specialtyLinks
+      .map((r) => r._morbidit_specialties_value)
+      .filter((sid): sid is string => !!sid && !specialtyIds.includes(sid) && peers.some((p) => p._morbidit_specialty_value === sid));
+    if (reviewedRemoved.length) {
+      const names = reviewedRemoved.map((sid) => specialtyNames[sid] || 'Specialty').join('; ');
+      toast('Specialty has a peer review', `Can't remove ${names}: a peer review already exists for it.`, 'alert');
+      setFeedback(`Can't remove specialties with a peer review: ${names}`);
       setError(true);
       return;
     }
@@ -896,19 +920,142 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
 }
 
 // ============================ PEER REVIEW ============================
+/** Key for a peer review with no specialty (saved before reviews were per specialty). */
+const LEGACY_KEY_PREFIX = 'legacy:';
+
+/**
+ * One peer review per specialty selected in Meeting Scheduling: pick a specialty, then fill in its
+ * First Peer Review (and Second, when requested). Reviews saved before the Specialty lookup existed
+ * are listed separately so they stay editable.
+ */
 function PeerPanel({
   caseId,
-  peer,
-  peerReviewerName,
-  secondPeerReviewerName,
+  peers,
+  meetingSpecialties,
   onSaved,
 }: {
   caseId: string;
-  peer: Morbidit_peerreviews | null;
-  peerReviewerName: string;
-  secondPeerReviewerName: string;
-  onSaved: (p: Morbidit_peerreviews, name1: string, name2: string) => void;
+  peers: PeerReview[];
+  meetingSpecialties: Morbidit_morbidityattendee_specialtieses[];
+  onSaved: (p: PeerReview) => void;
 }) {
+  const specialties = useMemo(() => {
+    const seen = new Set<string>();
+    return meetingSpecialties.flatMap((r) => {
+      const id = r._morbidit_specialties_value;
+      if (!id || seen.has(id)) return [];
+      seen.add(id);
+      return [{ id, name: r.morbidit_specialtiesname || r.morbidit_name || 'Specialty' }];
+    });
+  }, [meetingSpecialties]);
+  const legacy = peers.filter((p) => !p._morbidit_specialty_value);
+  const options: { key: string; label: string; specialtyId: string | null; peer: PeerReview | null }[] = [
+    ...specialties.map((sp) => ({ key: sp.id, label: sp.name, specialtyId: sp.id, peer: peers.find((p) => p._morbidit_specialty_value === sp.id) || null })),
+    ...legacy.map((p, i) => ({
+      key: LEGACY_KEY_PREFIX + p.morbidit_peerreviewid,
+      label: legacy.length > 1 ? `Earlier review ${i + 1} (no specialty)` : 'Earlier review (no specialty)',
+      specialtyId: null,
+      peer: p,
+    })),
+  ];
+  const reviewedCount = specialties.filter((sp) => peers.some((p) => p._morbidit_specialty_value === sp.id && isPeerReviewComplete(p))).length;
+
+  const [selectedKey, setSelectedKey] = useState(options[0]?.key || '');
+  const [formDirty, setFormDirty] = useState(false);
+  /** Specialty the user clicked while the current form had unsaved changes (awaiting confirmation). */
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const selected = options.find((o) => o.key === selectedKey) || options[0];
+
+  function switchTo(key: string) {
+    setFormDirty(false);
+    setPendingKey(null);
+    setSelectedKey(key);
+  }
+
+  function choose(key: string) {
+    if (key === selected?.key) return;
+    if (formDirty) setPendingKey(key);
+    else switchTo(key);
+  }
+
+  if (!selected) {
+    return (
+      <div className="panel active">
+        <div className="bento">
+          <div className="empty">
+            <div className="empty-title">No specialties selected</div>
+            <div className="empty-sub">Select the specialties in the Meeting Scheduling tab first. Each selected specialty gets its own peer review here.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel active">
+      <div className="bento">
+        <div className="bento-head">
+          <div className="bento-title">Specialty</div>
+          {specialties.length ? (
+            <span className="peer-progress">
+              {reviewedCount} of {specialties.length} reviewed
+            </span>
+          ) : null}
+        </div>
+        <div className="peer-specialty-tabs">
+          {options.map((o) => {
+            const status = !o.peer ? null : isPeerReviewComplete(o.peer) ? 'complete' : 'draft';
+            return (
+              <button key={o.key} type="button" className={'ftab' + (o.key === selected.key ? ' active' : '')} onClick={() => choose(o.key)}>
+                {o.label}
+                {status === 'complete' ? <span className="badge b-green">Complete</span> : status === 'draft' ? <span className="badge b-amber">In progress</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <PeerReviewForm
+        key={selected.key}
+        caseId={caseId}
+        specialtyId={selected.specialtyId}
+        specialtyName={selected.specialtyId ? selected.label : ''}
+        peer={selected.peer}
+        onDirtyChange={setFormDirty}
+        onSaved={onSaved}
+      />
+      <ConfirmModal
+        open={pendingKey != null}
+        title="Unsaved changes"
+        message={`You have unsaved changes on the ${selected.specialtyId ? selected.label : 'current'} peer review. If you switch to ${
+          options.find((o) => o.key === pendingKey)?.label || 'another specialty'
+        }, these changes will be lost.`}
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onCancel={() => setPendingKey(null)}
+        onConfirm={() => pendingKey && switchTo(pendingKey)}
+      />
+    </div>
+  );
+}
+
+function PeerReviewForm({
+  caseId,
+  specialtyId,
+  specialtyName,
+  peer,
+  onDirtyChange,
+  onSaved,
+}: {
+  caseId: string;
+  /** Specialty this review belongs to; null for an earlier review saved without one. */
+  specialtyId: string | null;
+  specialtyName: string;
+  peer: PeerReview | null;
+  onDirtyChange: (dirty: boolean) => void;
+  onSaved: (p: PeerReview) => void;
+}) {
+  const peerReviewerName = peer?.firstReviewerName || '';
+  const secondPeerReviewerName = peer?.secondReviewerName || '';
   const { toast } = useToast();
   const [firstCat, setFirstCat] = useState(String(peer?.morbidit_doctorcategory ?? 415920000));
   const [firstText, setFirstText] = useState(peer?.morbidit_firstpeerreviewertext || '');
@@ -923,7 +1070,7 @@ function PeerPanel({
   const [co, setCo] = useState(peer?.morbidit_causalityopinion != null ? String(peer.morbidit_causalityopinion) : '');
   const [oo, setOo] = useState(peer?.morbidit_overallopinion != null ? String(peer.morbidit_overallopinion) : '');
 
-  const [second, setSecond] = useState<boolean | null | undefined>(peer?.morbidit_requestsecondpeerreview);
+  const [second, setSecond] = useState<boolean | null | undefined>(peer?.morbidit_requestsecondpeerreview ?? false);
   const [secondCat, setSecondCat] = useState(String(peer?.morbidit_seconddoctorcategory ?? 415920000));
   const [secondText, setSecondText] = useState(peer?.morbidit_secondpeerreviewertext || '');
   const [secondId, setSecondId] = useState(peer?._morbidit_secondpeerreviewer_value || '');
@@ -937,10 +1084,15 @@ function PeerPanel({
   const [co2, setCo2] = useState(peer?.morbidit_secondcausalityopinion != null ? String(peer.morbidit_secondcausalityopinion) : '');
   const [oo2, setOo2] = useState(peer?.morbidit_secondoverallopinion != null ? String(peer.morbidit_secondoverallopinion) : '');
 
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+
+  function setDirty(v: boolean) {
+    setDirtyState(v);
+    onDirtyChange(v);
+  }
 
   function d<T>(setter: (v: T) => void) {
     return (v: T) => {
@@ -997,7 +1149,7 @@ function PeerPanel({
         morbidit_riskreductionstrategies: rrs.trim(),
         morbidit_causalityopinion: co !== '' ? parseInt(co, 10) : null,
         morbidit_overallopinion: oo !== '' ? parseInt(oo, 10) : null,
-        morbidit_requestsecondpeerreview: second ?? null,
+        morbidit_requestsecondpeerreview: second ?? false,
       };
       data['morbidit_FirstPeerReviewer@odata.bind'] = firstCat === '415920000' && firstId ? `/systemusers(${firstId})` : null;
       if (second === true) {
@@ -1018,7 +1170,12 @@ function PeerPanel({
 
       let id = peer?.morbidit_peerreviewid;
       if (!id) {
-        const res = await Morbidit_peerreviewsService.create({ 'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`, statecode: 0, ...data } as never);
+        const res = await Morbidit_peerreviewsService.create({
+          'morbidit_MorbidityCase@odata.bind': `/morbidit_morbiditycases(${caseId})`,
+          ...(specialtyId ? { 'morbidit_Specialty@odata.bind': `/crd04_specialtieses(${specialtyId})` } : {}),
+          statecode: 0,
+          ...data,
+        } as never);
         id = res.data?.morbidit_peerreviewid;
       } else {
         await Morbidit_peerreviewsService.update(id, data as never);
@@ -1027,10 +1184,14 @@ function PeerPanel({
         ...(peer || {}),
         ...data,
         morbidit_peerreviewid: id,
+        _morbidit_specialty_value: peer ? peer._morbidit_specialty_value : specialtyId || undefined,
         _morbidit_firstpeerreviewer_value: firstCat === '415920000' ? firstId : undefined,
         _morbidit_secondpeerreviewer_value: second === true && secondCat === '415920000' ? secondId : undefined,
-      } as Morbidit_peerreviews;
-      onSaved(merged, firstCat === '415920000' ? firstName : firstText, second === true && secondCat === '415920000' ? secondName : secondText);
+        firstReviewerName: firstCat === '415920000' ? firstName : firstText,
+        secondReviewerName: second === true && secondCat === '415920000' ? secondName : secondText,
+        specialtyName: peer?.specialtyName || specialtyName,
+      } as PeerReview;
+      onSaved(merged);
       setDirty(false);
       setFeedback('Saved');
       setError(false);
@@ -1048,7 +1209,7 @@ function PeerPanel({
     <div className="panel active">
       <div className="bento">
         <div className="bento-head">
-          <div className="bento-title">First Peer Review</div>
+          <div className="bento-title">First Peer Review{specialtyName ? ` — ${specialtyName}` : ''}</div>
         </div>
         <div className="form-grid">
           <div className="field">
