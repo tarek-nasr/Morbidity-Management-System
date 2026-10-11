@@ -123,7 +123,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
 
   function triggerCell(c: Morbidit_morbiditycases) {
     const raw = c.morbidit_morbiditytrigger;
-    if (!raw || !raw.length) return <span style={{ color: 'var(--dim)' }}>—</span>;
+    if (!raw || !raw.length) return <span className="null-val" aria-label="No data">—</span>;
     const vals = raw.map((v) => parseInt(String(v), 10));
     const first = TRIGGER_LABEL[vals[0]] || 'Trigger';
     return (
@@ -172,10 +172,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div className="search-wrap">
-            <svg className="icon" viewBox="0 0 24 24">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+            <Icon name="search" />
             <input className="search-input" type="text" maxLength={2000} placeholder="Search cases…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <button className="btn btn-outline btn-sm" onClick={handleExport} disabled={exporting} title="Export the currently filtered/searched cases to Excel">
@@ -241,7 +238,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
             onChange={(e) => setDateTo(e.target.value)}
           />
         </div>
-        <button className="btn btn-outline btn-sm" style={{ height: 37 }} onClick={clearFilters}>
+        <button className="btn btn-ghost" onClick={clearFilters}>
           Clear Filters
         </button>
       </div>
@@ -272,18 +269,12 @@ export default function Registry({ onOpenCase, onNew }: Props) {
                 <td colSpan={5}>
                   <div className="empty">
                     <div className="empty-icon">
-                      <svg className="icon" viewBox="0 0 24 24">
-                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                        <polyline points="14 2 14 8 20 8" />
-                      </svg>
+                      <Icon name="fileMedical" />
                     </div>
                     <div className="empty-title">No cases found</div>
                     <div className="empty-sub">No cases match the current filter. Submit a new case from the New Request tab.</div>
                     <button className="btn btn-primary" onClick={onNew}>
-                      <svg className="icon" viewBox="0 0 24 24">
-                        <line x1="12" y1="5" x2="12" y2="19" />
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                      </svg>
+                      <Icon name="plus" />
                       New Request
                     </button>
                   </div>
@@ -313,9 +304,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
                     </td>
                     <td>
                       <span className="chev">
-                        <svg className="icon" viewBox="0 0 24 24">
-                          <polyline points="9 18 15 12 9 6" />
-                        </svg>
+                        <Icon name="arrowRight" />
                       </span>
                     </td>
                   </tr>

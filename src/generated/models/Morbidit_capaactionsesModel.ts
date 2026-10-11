@@ -26,17 +26,6 @@ export const Morbidit_capaactionsesmorbidit_decisionoutcome = {
   415920005: 'Policy/Protocol Revision'
 } as const;
 export type Morbidit_capaactionsesmorbidit_decisionoutcome = keyof typeof Morbidit_capaactionsesmorbidit_decisionoutcome;
-export const Morbidit_capaactionsesmorbidit_linkedpitfall = {
-  415920000: 'Patient Related Factor (PW=0)',
-  415920001: 'Human Error — First Time (PW=1)',
-  415920002: 'Human Error — Repeated (PW=3)',
-  415920003: 'System/Process — First Time (PW=4)',
-  415920004: 'System/Process — Repeated (PW=5)',
-  415920005: 'Deviation — First Time (PW=6)',
-  415920006: 'Deviation — Repeated (PW=8)',
-  415920007: 'Negligence (PW=10)'
-} as const;
-export type Morbidit_capaactionsesmorbidit_linkedpitfall = keyof typeof Morbidit_capaactionsesmorbidit_linkedpitfall;
 export const Morbidit_capaactionsesstatecode = {
   0: 'Active',
   1: 'Inactive'
@@ -58,7 +47,6 @@ export interface Morbidit_capaactionsesBase {
   morbidit_deadline?: string;
   morbidit_decisionoutcome?: Morbidit_capaactionsesmorbidit_decisionoutcome;
   "morbidit_DirectTaskOwnerManger@odata.bind"?: string;
-  morbidit_linkedpitfall?: Morbidit_capaactionsesmorbidit_linkedpitfall;
   morbidit_name: string;
   "morbidit_TaskOwner@odata.bind"?: string;
   overriddencreatedon?: string;
@@ -85,7 +73,6 @@ export interface Morbidit_capaactionses extends Morbidit_capaactionsesBase {
   morbidit_decisionoutcomename?: string;
   morbidit_directtaskownermangername?: string;
   morbidit_directtaskownermangeryominame?: string;
-  morbidit_linkedpitfallname?: string;
   morbidit_taskownername?: string;
   morbidit_taskowneryominame?: string;
   ownerid: string;

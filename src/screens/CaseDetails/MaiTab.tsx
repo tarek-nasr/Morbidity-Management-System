@@ -154,7 +154,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
       <div className="bento">
         <div className="bento-head">
           <div className="bento-title">
-            <Icon name="gauge" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
+            <Icon name="gauge" className="icon-inline" />
             Severity of Morbidity (S)
           </div>
           <span className={'save-status ' + saveStatus}>
@@ -174,7 +174,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
 
       <div className="bento">
         <div className="bento-title">
-          <Icon name="stethoscope" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
+          <Icon name="stethoscope" className="icon-inline" />
           Severity of Illness (SOI)
         </div>
         {(
@@ -215,16 +215,11 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
       <div className="bento">
         <div className="bento-head">
           <div className="bento-title">
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
+            <Icon name="alertTriangle" />
             Pitfall Register + Causality
           </div>
           <button className="btn btn-primary btn-sm" onClick={openAdd}>
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            <Icon name="plus" />
             Add Pitfall
           </button>
         </div>
@@ -266,7 +261,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
                     <td>
                       <span className={'badge ' + (isContrib ? 'b-danger' : 'b-info')}>{isContrib ? 'Contributing' : 'Non-contrib'}</span>
                     </td>
-                    <td style={{ textAlign: 'right', fontFamily: 'var(--mono)', fontWeight: 700 }}>{p.score ?? '—'}</td>
+                    <td className="num" style={{ fontWeight: 700 }}>{p.score ?? '—'}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button className="icon-btn" onClick={() => openEdit(p)}>
                         <Icon name="edit" />

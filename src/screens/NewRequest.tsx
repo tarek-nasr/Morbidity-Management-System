@@ -195,10 +195,7 @@ export default function NewRequest({ caseId, onDone }: Props) {
     <div className="wrap">
       <div className="nr-page-header">
         <button className="nr-back-btn" onClick={onDone}>
-          <svg className="icon" viewBox="0 0 24 24">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>{' '}
+          <Icon name="arrowLeft" />{' '}
           Back
         </button>
         <div className="nr-title-row">

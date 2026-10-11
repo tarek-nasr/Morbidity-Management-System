@@ -6,6 +6,7 @@ import { Morbidit_morbidityattendeesService } from '../generated/services/Morbid
 import { Morbidit_morbiditypitfallsesService } from '../generated/services/Morbidit_morbiditypitfallsesService';
 import { Morbidit_capaactionsesService } from '../generated/services/Morbidit_capaactionsesService';
 import { Morbidit_capasService } from '../generated/services/Morbidit_capasService';
+import { Morbidit_casescenariosService } from '../generated/services/Morbidit_casescenariosService';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_maiscorings } from '../generated/models/Morbidit_maiscoringsModel';
 import type { Morbidit_peerreviews } from '../generated/models/Morbidit_peerreviewsModel';
@@ -13,12 +14,14 @@ import type { Morbidit_morbidityattendees } from '../generated/models/Morbidit_m
 import type { Morbidit_morbiditypitfallses } from '../generated/models/Morbidit_morbiditypitfallsesModel';
 import type { Morbidit_capaactionses } from '../generated/models/Morbidit_capaactionsesModel';
 import type { Morbidit_capas } from '../generated/models/Morbidit_capasModel';
+import type { Morbidit_casescenarios } from '../generated/models/Morbidit_casescenariosModel';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import { getPatientsByIds } from '../lib/patients';
 import { timed } from '../lib/timing';
-import { splitDiagnoses, round2 } from '../lib/format';
+import { round2 } from '../lib/format';
 import { RISK_BUCKETS, riskBucketKey } from '../lib/maiEngine';
-import { CAPA_OPEN_STATUSES, CAPA_STATUS, TRIGGER_LABEL } from '../lib/optionSets';
+import { CAPA_OPEN_STATUSES, CAPA_STATUS } from '../lib/optionSets';
+import { CAPA_ACTION_CLOSED, OVERDUE_AFTER_WORKING_HOURS, addWorkingHours } from './CaseDetails/caseStatus';
 import { useToast } from '../lib/useToast';
 import MultiSelect from '../components/MultiSelect';
 import Icon, { type IconName } from '../components/Icon';
@@ -30,11 +33,6 @@ const OVERALL_LABEL: Record<number, string> = {
   415920001: 'Care was suboptimal',
   415920002: 'Care was significantly deficient',
   415920003: 'Negligent',
-};
-const CAUSALITY_OP_LABEL: Record<number, string> = {
-  415920000: 'Pitfalls directly caused morbidity',
-  415920001: 'Pitfalls partially contributed',
-  415920002: 'Morbidity would have occurred regardless',
 };
 const ERRORTYPE_LABEL: Record<number, string> = {
   415920000: 'Patient Related Factor',
@@ -57,6 +55,7 @@ interface DashboardData {
   pitfalls: Morbidit_morbiditypitfallses[];
   capaActions: Morbidit_capaactionses[];
   capas: Morbidit_capas[];
+  scenarios: Morbidit_casescenarios[];
 }
 
 /** Last successfully loaded dashboard data, kept in memory so revisiting the Dashboard renders instantly while it re-fetches. */
@@ -65,6 +64,8 @@ let cachedData: DashboardData | null = null;
 interface CountRow {
   label: string;
   count: number;
+  /** Bar colour; defaults to the primary teal. */
+  color?: string;
 }
 
 function countBy<T>(arr: T[], field: keyof T, labelMap?: Record<number, string>): CountRow[] {
@@ -82,7 +83,7 @@ function countBy<T>(arr: T[], field: keyof T, labelMap?: Record<number, string>)
 
 function KpiCard({ icon, label, value, dim }: { icon: IconName; label: string; value: string | number; dim?: boolean }) {
   return (
-    <div className="ov-card">
+    <div className="ov-card kpi">
       <div className="ov-lbl">
         <Icon name={icon} className="icon-inline" />
         {label}
@@ -97,7 +98,7 @@ function BarSection({ title, icon, rows, emptyText }: { title: string; icon: Ico
     return (
       <div className="bento">
         <div className="bento-title">
-          <Icon name={icon} className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
+          <Icon name={icon} className="icon-inline" />
           {title}
         </div>
         <div className="dash-note">{emptyText}</div>
@@ -108,7 +109,7 @@ function BarSection({ title, icon, rows, emptyText }: { title: string; icon: Ico
   return (
     <div className="bento">
       <div className="bento-title">
-        <Icon name={icon} className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
+        <Icon name={icon} className="icon-inline" />
         {title}
       </div>
       {rows.map((r) => {
@@ -119,7 +120,7 @@ function BarSection({ title, icon, rows, emptyText }: { title: string; icon: Ico
               {r.label}
             </div>
             <div className="kpi-bar-track">
-              <div className="kpi-bar-fill" style={{ width: `${pct}%`, background: 'var(--brand-gold)' }} />
+              <div className="kpi-bar-fill" style={{ width: `${pct}%`, background: r.color || 'var(--ds-color-primary)' }} />
             </div>
             <div className="kpi-bar-count">{r.count}</div>
           </div>
@@ -140,11 +141,11 @@ export default function Dashboard() {
   const [pitfalls, setPitfalls] = useState<Morbidit_morbiditypitfallses[]>(cachedData?.pitfalls || []);
   const [capaActions, setCapaActions] = useState<Morbidit_capaactionses[]>(cachedData?.capaActions || []);
   const [capas, setCapas] = useState<Morbidit_capas[]>(cachedData?.capas || []);
+  const [scenarios, setScenarios] = useState<Morbidit_casescenarios[]>(cachedData?.scenarios || []);
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [bu, setBu] = useState<string[]>([]);
   const [specialty, setSpecialty] = useState<string[]>([]);
-  const [diagnosis, setDiagnosis] = useState<string[]>([]);
   const [doctor, setDoctor] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -158,7 +159,7 @@ export default function Dashboard() {
       const casesAndPatients = timed(
         'Dashboard: cases',
         Morbidit_morbiditycasesService.getAll({
-          select: ['morbidit_morbiditycaseid', 'morbidit_typeofinvestigation', 'morbidit_morbiditytrigger', 'createdon', '_morbidit_patient_value'],
+          select: ['morbidit_morbiditycaseid', 'morbidit_typeofinvestigation', 'morbidit_delayreason', 'createdon', '_morbidit_patient_value'],
           top: 5000,
         })
       ).then(async (res) => {
@@ -166,14 +167,23 @@ export default function Dashboard() {
         const patientIds = c.map((x) => x._morbidit_patient_value).filter((v): v is string => !!v);
         return { c, p: await timed('Dashboard: patients', getPatientsByIds(patientIds)) };
       });
-      const [{ c, p }, maiRes, peerRes, attendeeRes, pitfallsRes, capaActionsRes, capasRes] = await Promise.all([
+      const [{ c, p }, maiRes, peerRes, attendeeRes, pitfallsRes, capaActionsRes, capasRes, scenariosRes] = await Promise.all([
         casesAndPatients,
         timed('Dashboard: MAI', Morbidit_maiscoringsService.getAll({ select: ['morbidit_maiscoringid', 'morbidit_maitotalscoring', '_morbidit_morbiditycase_value'], top: 5000 })),
-        timed('Dashboard: peer reviews', Morbidit_peerreviewsService.getAll({ select: ['morbidit_causalityopinion', 'morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 })),
+        timed('Dashboard: peer reviews', Morbidit_peerreviewsService.getAll({ select: ['morbidit_overallopinion', '_morbidit_morbiditycase_value'], top: 5000 })),
         timed('Dashboard: meetings', Morbidit_morbidityattendeesService.getAll({ select: ['morbidit_schedulemeeting', '_morbidit_morbiditycase_value'], top: 5000 })),
         timed('Dashboard: pitfalls', Morbidit_morbiditypitfallsesService.getAll({ select: ['morbidit_errortype', 'morbidit_causality', '_morbidit_maiscoring_value'], top: 5000 })),
         timed('Dashboard: CAPA actions', Morbidit_capaactionsesService.getAll({ select: ['morbidit_capaactionstatus', 'morbidit_deadline', '_morbidit_capa_value'], top: 5000 })),
         timed('Dashboard: CAPAs', Morbidit_capasService.getAll({ select: ['morbidit_capaid', '_morbidit_morbiditycase_value'], top: 5000 })),
+        // Only scenarios with a timeline count as entered (same rule as the Case Scenario tab).
+        timed(
+          'Dashboard: scenarios',
+          Morbidit_casescenariosService.getAll({
+            select: ['createdon', '_morbidit_morbiditycase_value'],
+            filter: 'morbidit_admissiontimelinechronological ne null',
+            top: 5000,
+          })
+        ),
       ]);
       const data: DashboardData = {
         cases: c,
@@ -184,6 +194,7 @@ export default function Dashboard() {
         pitfalls: pitfallsRes.data || [],
         capaActions: capaActionsRes.data || [],
         capas: capasRes.data || [],
+        scenarios: scenariosRes.data || [],
       };
       setCases(data.cases);
       setPatients(data.patients);
@@ -193,6 +204,7 @@ export default function Dashboard() {
       setPitfalls(data.pitfalls);
       setCapaActions(data.capaActions);
       setCapas(data.capas);
+      setScenarios(data.scenarios);
       cachedData = data;
     } catch (e) {
       toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
@@ -221,11 +233,6 @@ export default function Dashboard() {
     Object.values(patients).forEach((p) => p.ipd_doctorname && seen.add(p.ipd_doctorname));
     return Array.from(seen).sort();
   }, [patients]);
-  const diagnosisOptions = useMemo(() => {
-    const seen = new Set<string>();
-    Object.values(patients).forEach((p) => splitDiagnoses(p.ipd_diagnosis).forEach((d) => seen.add(d)));
-    return Array.from(seen).sort();
-  }, [patients]);
 
   const filteredCases = useMemo(() => {
     return cases.filter((c) => {
@@ -238,10 +245,6 @@ export default function Dashboard() {
       if (bu.length && !bu.includes(p?.ipd_bu || '')) return false;
       if (specialty.length && !specialty.includes(p?.ipd_mainspecialty || '')) return false;
       if (doctor.length && !doctor.includes(p?.ipd_doctorname || '')) return false;
-      if (diagnosis.length) {
-        const caseDiags = splitDiagnoses(p?.ipd_diagnosis);
-        if (!diagnosis.some((d) => caseDiags.includes(d))) return false;
-      }
       if (dateFrom) {
         const fromStart = new Date(dateFrom + 'T00:00:00');
         if (!c.createdon || new Date(c.createdon) < fromStart) return false;
@@ -255,7 +258,7 @@ export default function Dashboard() {
       }
       return true;
     });
-  }, [cases, patients, typeFilter, bu, specialty, doctor, diagnosis, dateFrom, dateTo]);
+  }, [cases, patients, typeFilter, bu, specialty, doctor, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
     const caseIds = new Set(filteredCases.map((c) => c.morbidit_morbiditycaseid));
@@ -290,19 +293,6 @@ export default function Dashboard() {
       if (k) riskCounts[k] = (riskCounts[k] || 0) + 1;
     });
 
-    const triggerCounts: Record<number, number> = {};
-    filteredCases.forEach((c) => {
-      (c.morbidit_morbiditytrigger || []).forEach((v) => {
-        const n = parseInt(String(v), 10);
-        if (!TRIGGER_LABEL[n]) return;
-        triggerCounts[n] = (triggerCounts[n] || 0) + 1;
-      });
-    });
-    const triggerRows: CountRow[] = Object.entries(triggerCounts)
-      .map(([k, count]) => ({ label: TRIGGER_LABEL[Number(k)], count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-
     const specCounts: Record<string, number> = {};
     filteredCases.forEach((c) => {
       const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
@@ -316,7 +306,6 @@ export default function Dashboard() {
       .slice(0, 5);
 
     const overallRows = countBy(peerRows, 'morbidit_overallopinion', OVERALL_LABEL);
-    const causalityRows = countBy(peerRows, 'morbidit_causalityopinion', CAUSALITY_OP_LABEL);
 
     const contributing = pitfallRows.filter((p) => p.morbidit_causality === 415920000).length;
     const nonContributing = pitfallRows.filter((p) => p.morbidit_causality === 415920001).length;
@@ -324,9 +313,42 @@ export default function Dashboard() {
     const errorTypeRows = countBy(pitfallRows, 'morbidit_errortype', ERRORTYPE_LABEL);
 
     const capaStatusRows = countBy(capaActionRows, 'morbidit_capaactionstatus', CAPA_STATUS_LABEL);
-    const meetingRows: CountRow[] = [
-      { label: 'Scheduled', count: total - meetingsPending },
-      { label: 'Pending', count: meetingsPending },
+
+    // Case status uses the same rules as the case page (caseStatus.ts). It is worked out here
+    // because the saved status is only refreshed when someone opens the case.
+    // - Closed: at least one CAPA action, and all of them Closed
+    // - Overdue: not Closed, Case Scenario not entered within 48 working hours, and no Delay Reason given
+    // - Open: everything else
+    const capaCase: Record<string, string> = {};
+    capas.forEach((c) => {
+      if (c._morbidit_morbiditycase_value) capaCase[c.morbidit_capaid] = c._morbidit_morbiditycase_value;
+    });
+    const actionsByCase: Record<string, (number | undefined)[]> = {};
+    capaActionRows.forEach((a) => {
+      const caseId = a._morbidit_capa_value ? capaCase[a._morbidit_capa_value] : undefined;
+      if (caseId) (actionsByCase[caseId] ||= []).push(a.morbidit_capaactionstatus);
+    });
+    const scenarioAt: Record<string, Date> = {};
+    scenarios.forEach((sc) => {
+      if (sc._morbidit_morbiditycase_value && sc.createdon) scenarioAt[sc._morbidit_morbiditycase_value] = new Date(sc.createdon);
+    });
+    let closedCases = 0;
+    let overdueCases = 0;
+    filteredCases.forEach((c) => {
+      const acts = actionsByCase[c.morbidit_morbiditycaseid] || [];
+      if (acts.length && acts.every((st) => st === CAPA_ACTION_CLOSED)) {
+        closedCases++;
+        return;
+      }
+      if (!c.createdon || (c.morbidit_delayreason || '').trim()) return;
+      const deadline = addWorkingHours(new Date(c.createdon), OVERDUE_AFTER_WORKING_HOURS);
+      const enteredAt = scenarioAt[c.morbidit_morbiditycaseid];
+      if (enteredAt ? enteredAt > deadline : now > deadline) overdueCases++;
+    });
+    const caseStatusRows: CountRow[] = [
+      { label: 'Open', count: total - closedCases - overdueCases, color: 'var(--ds-tag-active)' },
+      { label: 'Overdue', count: overdueCases, color: 'var(--ds-tag-danger)' },
+      { label: 'Closed', count: closedCases, color: 'var(--ds-tag-inactive)' },
     ];
 
     return {
@@ -341,23 +363,20 @@ export default function Dashboard() {
       riskCounts,
       maiTotal: maiRows.length,
       scoredCount: scored.length,
-      triggerRows,
       specRows,
       overallRows,
-      causalityRows,
       causalitySplitRows,
       errorTypeRows,
       capaStatusRows,
-      meetingRows,
+      caseStatusRows,
       hasPitfalls: pitfallRows.length > 0,
     };
-  }, [filteredCases, mai, peer, attendee, pitfalls, capaActions, capas, patients]);
+  }, [filteredCases, mai, peer, attendee, pitfalls, capaActions, capas, scenarios, patients]);
 
   function clearFilters() {
     setBu([]);
     setSpecialty([]);
     setDoctor([]);
-    setDiagnosis([]);
     setDateFrom('');
     setDateTo('');
   }
@@ -401,10 +420,6 @@ export default function Dashboard() {
           <label className="field-lbl">Doctor</label>
           <MultiSelect placeholder="All Doctors" options={doctorOptions} selected={doctor} onChange={setDoctor} searchable />
         </div>
-        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
-          <label className="field-lbl">Diagnosis</label>
-          <MultiSelect placeholder="All Diagnoses" options={diagnosisOptions} selected={diagnosis} onChange={setDiagnosis} searchable />
-        </div>
         <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
           <label className="field-lbl">Created From</label>
           <input
@@ -430,7 +445,7 @@ export default function Dashboard() {
             onChange={(e) => setDateTo(e.target.value)}
           />
         </div>
-        <button className="btn btn-outline btn-sm" style={{ height: 37 }} onClick={clearFilters}>
+        <button className="btn btn-ghost" onClick={clearFilters}>
           Clear Filters
         </button>
       </div>
@@ -454,9 +469,14 @@ export default function Dashboard() {
             <KpiCard icon="clock" label="Meetings Pending" value={stats.meetingsPending} />
           </div>
 
+          <div className="dash-sub-grid">
+            <BarSection title="Case Status" icon="folder" rows={stats.total ? stats.caseStatusRows : []} emptyText="No cases match the current filters." />
+            <BarSection title="Overall Clinical Opinion" icon="doctor" rows={stats.overallRows} emptyText="No peer review opinions recorded yet." />
+          </div>
+
           <div className="bento">
             <div className="bento-title">
-              <Icon name="chartPie" className="icon-inline" style={{ color: 'var(--gold-dark)' }} />
+              <Icon name="chartPie" className="icon-inline" />
               MAI Risk Matrix Distribution
             </div>
             <table className="risk-table">
@@ -465,9 +485,9 @@ export default function Dashboard() {
                   const count = stats.riskCounts[b.key] || 0;
                   return (
                     <tr key={b.key} style={{ background: b.bg }}>
-                      <td style={{ font: '700 12px var(--mono)', color: b.fg, width: 90 }}>{b.range}</td>
-                      <td style={{ font: '700 12px var(--sans)', color: b.fg }}>{b.label}</td>
-                      <td style={{ font: '800 13px var(--mono)', color: b.fg }}>
+                      <td className="risk-range" style={{ color: b.fg }}>{b.range}</td>
+                      <td className="risk-label" style={{ color: b.fg }}>{b.label}</td>
+                      <td className="risk-count" style={{ color: b.fg }}>
                         {count} case{count !== 1 ? 's' : ''}
                       </td>
                     </tr>
@@ -480,23 +500,14 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <BarSection title="Top Triggers" icon="bolt" rows={stats.triggerRows} emptyText="No triggers recorded yet." />
           <BarSection title="Cases by Specialty" icon="hospital" rows={stats.specRows} emptyText="No specialty data available." />
-
-          <div className="dash-sub-grid">
-            <BarSection title="Overall Clinical Opinion" icon="doctor" rows={stats.overallRows} emptyText="No peer review opinions recorded yet." />
-            <BarSection title="Causality Opinion" icon="diagram" rows={stats.causalityRows} emptyText="No peer review opinions recorded yet." />
-          </div>
 
           <div className="dash-sub-grid">
             <BarSection title="Pitfall Causality" icon="alertTriangle" rows={stats.causalitySplitRows} emptyText="No pitfalls recorded yet." />
             <BarSection title="Pitfall Error Types" icon="listOrdered" rows={stats.errorTypeRows} emptyText="No pitfalls recorded yet." />
           </div>
 
-          <div className="dash-sub-grid">
-            <BarSection title="CAPA Action Status" icon="clipboardList" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
-            <BarSection title="Meeting Status" icon="calendarCheck" rows={stats.meetingRows} emptyText="No meetings scheduled yet." />
-          </div>
+          <BarSection title="CAPA Action Status" icon="clipboardList" rows={stats.capaStatusRows} emptyText="No CAPA actions recorded yet." />
         </>
       )}
     </div>

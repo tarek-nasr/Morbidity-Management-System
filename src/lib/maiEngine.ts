@@ -82,11 +82,11 @@ export function computeMAI(
 }
 
 export const RISK_BUCKETS = [
-  { key: 'minor', label: 'Minor Risk', range: '1 – 10', bg: '#E6F7EC', fg: '#1E7A3C' },
-  { key: 'moderate', label: 'Moderate Risk', range: '11 – 30', bg: '#FDF6DC', fg: '#8A6D1D' },
-  { key: 'high', label: 'High Risk', range: '31 – 60', bg: '#FCE8D6', fg: '#C1651A' },
-  { key: 'critical', label: 'Critical Risk', range: '61 – 99', bg: '#FCE4E9', fg: '#B23A3A' },
-  { key: 'extreme', label: 'Extreme Risk', range: '100', bg: '#7A1220', fg: '#FFFFFF' },
+  { key: 'minor', label: 'Minor Risk', range: '1 – 10', bg: 'var(--ds-color-status-success-bg)', fg: 'var(--ds-color-status-success)' },
+  { key: 'moderate', label: 'Moderate Risk', range: '11 – 30', bg: 'var(--ds-color-status-pending-bg)', fg: 'var(--ds-color-status-pending)' },
+  { key: 'high', label: 'High Risk', range: '31 – 60', bg: 'var(--ds-color-status-high-bg)', fg: 'var(--ds-color-status-high)' },
+  { key: 'critical', label: 'Critical Risk', range: '61 – 99', bg: 'var(--ds-color-status-urgent-bg)', fg: 'var(--ds-color-status-urgent)' },
+  { key: 'extreme', label: 'Extreme Risk', range: '100', bg: 'var(--ds-color-destructive)', fg: '#FFFFFF' },
 ] as const;
 
 export function riskBucketKey(score: number | null | undefined): string | null {

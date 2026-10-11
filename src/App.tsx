@@ -48,9 +48,7 @@ function AppShell() {
             <Icon name="menu" />
           </button>
           <div className="tb-logo">
-            <svg className="icon" viewBox="0 0 24 24">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-            </svg>
+            <Icon name="pulse" />
           </div>
           <span className="tb-brand" title="Morbidity and Mortality">M&amp;M</span>
           <span className="tb-brand-full">Morbidity and Mortality</span>
@@ -71,25 +69,15 @@ function AppShell() {
         <div className="sb-section">Navigation</div>
         <div className="sb-nav">
           <button className={'sb-item' + (view === 'dashboard' ? ' active' : '')} onClick={() => go('dashboard')}>
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="20" x2="12" y2="10" />
-              <line x1="18" y1="20" x2="18" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="16" />
-            </svg>
+            <Icon name="chart" />
             Insights Dashboard
           </button>
           <button className={'sb-item' + (view === 'registry' ? ' active' : '')} onClick={() => go('registry')}>
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </svg>
+            <Icon name="fileMedical" />
             Case Registry
           </button>
           <button className={'sb-item' + (view === 'newrequest' ? ' active' : '')} onClick={() => go('newrequest')}>
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            <Icon name="plus" />
             New Request
           </button>
         </div>

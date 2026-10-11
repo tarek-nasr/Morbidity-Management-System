@@ -14,6 +14,9 @@ export const MORBIDITY_STATUS = {
 /** CAPA Action Status value for "Closed". */
 export const CAPA_ACTION_CLOSED = 415920003;
 
+/** CAPA Action Status value for "New" — every action starts here; Power Automate changes it afterwards. */
+export const CAPA_ACTION_NEW = 415920000;
+
 /** A case must be moved to Ongoing (Case Scenario entered) within this many working hours of being raised. */
 export const OVERDUE_AFTER_WORKING_HOURS = 48;
 
@@ -43,11 +46,9 @@ export function isPeerReviewComplete(p: Morbidit_peerreviews): boolean {
     if (!has(p.morbidit_firstpeerreviewertext)) return false;
   } else if (!p._morbidit_firstpeerreviewer_value) return false;
   if (!has(p.morbidit_clinicalmanagementassesment)) return false;
-  if (!has(p.morbidit_standardofcareassessment)) return false;
   if (!has(p.morbidit_identifiedclinicalpitfalls)) return false;
   if (p.morbidit_wastheoutcomejudgedtobepreventable !== true && p.morbidit_wastheoutcomejudgedtobepreventable !== false) return false;
   if (p.morbidit_isthereagapbetweenproceduresandpractice !== true && p.morbidit_isthereagapbetweenproceduresandpractice !== false) return false;
-  if (!has(p.morbidit_riskreductionstrategies)) return false;
   if (p.morbidit_causalityopinion == null) return false;
   if (p.morbidit_overallopinion == null) return false;
   if (p.morbidit_requestsecondpeerreview === true) {
@@ -56,11 +57,9 @@ export function isPeerReviewComplete(p: Morbidit_peerreviews): boolean {
       if (!has(p.morbidit_secondpeerreviewertext)) return false;
     } else if (!p._morbidit_secondpeerreviewer_value) return false;
     if (!has(p.morbidit_secondclinicalmanagementassessment)) return false;
-    if (!has(p.morbidit_secondstandardofcareassessment)) return false;
     if (!has(p.morbidit_secondidentifiedclinicalpitfalls)) return false;
     if (p.morbidit_secondwastheoutcomejudgedtobepreventable !== true && p.morbidit_secondwastheoutcomejudgedtobepreventable !== false) return false;
     if (p.morbidit_secondthereagapbetweenprocedureandpractice !== true && p.morbidit_secondthereagapbetweenprocedureandpractice !== false) return false;
-    if (!has(p.morbidit_secondriskreductionstrategies)) return false;
     if (p.morbidit_secondcausalityopinion == null) return false;
     if (p.morbidit_secondoverallopinion == null) return false;
   }

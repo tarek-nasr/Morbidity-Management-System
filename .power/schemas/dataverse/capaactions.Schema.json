@@ -327,55 +327,6 @@
           "x-ms-read-only": true,
           "maxLength": 200
         },
-        "morbidit_linkedpitfall": {
-          "type": "string",
-          "title": "Linked Pitfall",
-          "x-ms-dataverse-attribute": "morbidit_linkedpitfall",
-          "x-ms-dataverse-type": "PicklistType",
-          "x-ms-schema-name": "morbidit_LinkedPitfall",
-          "enum": [
-            "Patient Related Factor (PW=0)",
-            "Human Error — First Time (PW=1)",
-            "Human Error — Repeated (PW=3)",
-            "System/Process — First Time (PW=4)",
-            "System/Process — Repeated (PW=5)",
-            "Deviation — First Time (PW=6)",
-            "Deviation — Repeated (PW=8)",
-            "Negligence (PW=10)"
-          ],
-          "x-ms-enum-values": [
-            415920000,
-            415920001,
-            415920002,
-            415920003,
-            415920004,
-            415920005,
-            415920006,
-            415920007
-          ],
-          "Color": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null
-          ],
-          "x-ms-optionsetmetadataid": "acebae9f-9a70-f111-ab0c-000d3ac2559d",
-          "x-ms-isGlobal": true,
-          "x-ms-optionsetdisplayname": "Error Type",
-          "x-ms-optionSetType": "Picklist"
-        },
-        "morbidit_linkedpitfallname": {
-          "type": "string",
-          "title": "morbidit_linkedpitfallname",
-          "x-ms-dataverse-attribute": "morbidit_linkedpitfallname",
-          "x-ms-dataverse-type": "VirtualType",
-          "x-ms-schema-name": "morbidit_linkedpitfallName",
-          "x-ms-read-only": true
-        },
         "morbidit_name": {
           "type": "string",
           "title": "Name",

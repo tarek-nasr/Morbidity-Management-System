@@ -37,15 +37,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               'toast' + (t.type === 'success' ? ' toast-success' : t.type === 'alert' ? ' toast-alert' : '')
             }
           >
-            <span>
+            <span className="toast-icon">
               <Icon name={(t.type === 'success' ? 'checkCircle' : t.type === 'alert' ? 'alertTriangle' : 'infoCircle') as IconName} />
             </span>
-            <div style={{ flex: 1 }}>
-              <div style={{ font: '700 12px var(--sans)' }}>{t.title}</div>
-              {t.message ? <div style={{ fontSize: 10, color: 'var(--dim)' }}>{t.message}</div> : null}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="toast-title">{t.title}</div>
+              {t.message ? <div className="toast-msg">{t.message}</div> : null}
             </div>
-            <button className="toast-close" onClick={() => remove(t.id)}>
-              ×
+            <button className="toast-close" onClick={() => remove(t.id)} aria-label="Dismiss" title="Dismiss">
+              <Icon name="close" />
             </button>
           </div>
         ))}

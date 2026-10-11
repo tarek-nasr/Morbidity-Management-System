@@ -5,17 +5,37 @@ import UserPicker from '../../components/UserPicker';
 import MultiSelect from '../../components/MultiSelect';
 import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import Icon from '../../components/Icon';
+import { useToast } from '../../lib/useToast';
+
+/** Returns a check that shows the "Required fields missing" toast (same as the tabs) and reports whether all fields are filled. */
+function useRequiredCheck() {
+  const { toast } = useToast();
+  return (missing: string[]) => {
+    if (!missing.length) return true;
+    toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+    return false;
+  };
+}
 
 /** Without `onClose` the dialog is mandatory: no × button. */
 function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose?: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    if (!open || !onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   return (
     <div className={'modal-overlay' + (open ? ' active' : '')}>
-      <div className="modal-box">
+      <div className="modal-box" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-hdr">
           <div className="modal-title">{title}</div>
           {onClose ? (
-            <button className="modal-close" onClick={onClose}>
-              ×
+            <button className="modal-close" onClick={onClose} aria-label="Close" title="Close">
+              <Icon name="close" />
             </button>
           ) : null}
         </div>
@@ -58,6 +78,7 @@ export function PitfallModal({
   const [specialtyIds, setSpecialtyIds] = useState<string[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const checkRequired = useRequiredCheck();
 
   useEffect(() => {
     loadDepartments()
@@ -91,7 +112,11 @@ export function PitfallModal({
   }, [open, initial]);
 
   async function save() {
-    if (!description.trim() || errortype === '' || causality === '') return;
+    const missing: string[] = [];
+    if (!description.trim()) missing.push('Description');
+    if (errortype === '') missing.push('Error Type (PW)');
+    if (causality === '') missing.push('Causality');
+    if (!checkRequired(missing)) return;
     if (description.length > 2000) return;
     setSaving(true);
     try {
@@ -217,6 +242,7 @@ export function CapaActionModal({
   const [deadline, setDeadline] = useState('');
   const [status, setStatus] = useState('415920000');
   const [saving, setSaving] = useState(false);
+  const checkRequired = useRequiredCheck();
 
   useEffect(() => {
     if (open) {
@@ -236,7 +262,15 @@ export function CapaActionModal({
   async function save() {
     // Linked Pitfalls is required once the case has pitfalls to link.
     const pitfallsMissing = pitfallOptions.length > 0 && pitfallIds.length === 0;
-    if (type === '' || decisionOutcome === '' || !action.trim() || pitfallsMissing || !ownerId || !managerId || !deadline) return;
+    const missing: string[] = [];
+    if (type === '') missing.push('CAPA Action Type');
+    if (decisionOutcome === '') missing.push('Decision Outcome');
+    if (!action.trim()) missing.push('Action');
+    if (pitfallsMissing) missing.push('Linked Pitfalls');
+    if (!ownerId) missing.push('Task Owner');
+    if (!managerId) missing.push('Direct Task Owner Manager');
+    if (!deadline) missing.push('Deadline');
+    if (!checkRequired(missing)) return;
     if (action.length > 2000) return;
     setSaving(true);
     try {
@@ -316,16 +350,13 @@ export function CapaActionModal({
         </div>
         <div className="field">
           <label className="field-lbl">Status</label>
-          <div className="select-wrap">
-            <select className="field-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              {CAPA_STATUS.map(([v, l]) => (
-                <option value={v} key={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <span className="sel-arrow">▼</span>
-          </div>
+          {/* Read-only: set to New on create and updated by Power Automate. */}
+          <input
+            className="field-input"
+            value={CAPA_STATUS.find(([v]) => v === Number(status))?.[1] || '—'}
+            disabled
+            title="Status is updated automatically"
+          />
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -362,6 +393,7 @@ export function PhysicianFeedbackModal({
   const [specialty, setSpecialty] = useState('');
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
+  const checkRequired = useRequiredCheck();
 
   useEffect(() => {
     if (open) {
@@ -372,7 +404,11 @@ export function PhysicianFeedbackModal({
   }, [open, initial]);
 
   async function save() {
-    if (!physicianName.trim() || !specialty.trim() || !feedback.trim()) return;
+    const missing: string[] = [];
+    if (!physicianName.trim()) missing.push('Physician Name');
+    if (!specialty.trim()) missing.push('Specialty');
+    if (!feedback.trim()) missing.push('Treating Physician Feedback');
+    if (!checkRequired(missing)) return;
     if (physicianName.length > 850 || specialty.length > 2000 || feedback.length > 2000) return;
     setSaving(true);
     try {
@@ -430,6 +466,7 @@ export function AdditionalRemarkModal({
   const [userName, setUserName] = useState('');
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
+  const checkRequired = useRequiredCheck();
 
   useEffect(() => {
     if (open) {
@@ -440,7 +477,10 @@ export function AdditionalRemarkModal({
   }, [open, initial]);
 
   async function save() {
-    if (!userId || !feedback.trim()) return;
+    const missing: string[] = [];
+    if (!userId) missing.push('User');
+    if (!feedback.trim()) missing.push('User Feedback');
+    if (!checkRequired(missing)) return;
     if (feedback.length > 2000) return;
     setSaving(true);
     try {
@@ -473,13 +513,14 @@ export function AdditionalRemarkModal({
 export function DelayReasonModal({ open, onLeave, onSave }: { open: boolean; onLeave: () => void; onSave: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const checkRequired = useRequiredCheck();
 
   useEffect(() => {
     if (open) setReason('');
   }, [open]);
 
   async function save() {
-    if (!reason.trim() || saving) return;
+    if (saving || !checkRequired(reason.trim() ? [] : ['Delay Reason'])) return;
     setSaving(true);
     try {
       await onSave(reason.trim());

@@ -1,0 +1,309 @@
+/*
+  Synapse Design System — portable tokens (from HMIS Design System v3.0.0, tokens.css)
+  Self-contained: legacy HMIS variables (--ink, --muted, --surface, --line, --shadow-*)
+  are resolved to their values so this file works in any project.
+  Activate dark mode by adding class="dark-mode" to the app root (html/body/shell).
+  Token names are identical to the HMIS runtime (--ds-*), so code moves between apps unchanged.
+*/
+
+:root {
+  /* ---- System lane (teal) ---- */
+  --ds-color-primary: #126e5c;
+  --ds-color-primary-hover: #0f5d4e;
+  --ds-color-primary-active: #0a463c;
+  --ds-color-primary-deep: #023635;
+  --ds-color-primary-soft: #d9f8ec;
+  --ds-color-primary-mint: #40ffb8;
+  --ds-color-primary-line: rgba(18, 110, 92, .14);
+  --ds-color-primary-50: #f0faf7;
+  --ds-color-primary-100: #d9f3ea;
+  --ds-color-primary-200: #b7e7d7;
+  --ds-color-primary-300: #82d2ba;
+  --ds-color-primary-400: #4bb69a;
+  --ds-color-primary-500: #278f76;
+  --ds-color-primary-600: #126e5c; /* product Primary */
+  --ds-color-primary-700: #0d594b;
+  --ds-color-primary-800: #0a463c;
+  --ds-color-primary-900: #073a33;
+  --ds-color-primary-950: #03251f;
+
+  /* ---- Neutral (slate) ---- */
+  --ds-color-neutral-50: #f8fafc;
+  --ds-color-neutral-100: #f1f5f9;
+  --ds-color-neutral-200: #e2e8f0;
+  --ds-color-neutral-300: #cbd5e1;
+  --ds-color-neutral-400: #94a3b8;
+  --ds-color-neutral-500: #64748b;
+  --ds-color-neutral-600: #475569;
+  --ds-color-neutral-700: #334155;
+  --ds-color-neutral-800: #1e293b;
+  --ds-color-neutral-900: #0f172a;
+
+  /* ---- Analytics lane (gold) ---- */
+  --ds-color-analytics: #c99b3b;
+  --ds-color-analytics-deep: #a07118;
+  --ds-color-analytics-soft: #fbefd6;
+  --ds-color-analytics-line: rgba(160, 113, 24, .2);
+  --ds-color-analytics-50: #fffbeb;
+  --ds-color-analytics-100: #fef3c7;
+  --ds-color-analytics-200: #fde68a;
+  --ds-color-analytics-300: #fcd34d;
+  --ds-color-analytics-400: #e7b94a;
+  --ds-color-analytics-500: #c99b3b;
+  --ds-color-analytics-600: #a07118;
+  --ds-color-analytics-700: #815b12;
+  --ds-color-analytics-800: #65450f;
+  --ds-color-analytics-900: #51380f;
+
+  /* ---- AI lane (purple) — genuine predictive/generative AI only ---- */
+  --ds-color-ai: #8d73de;
+  --ds-color-ai-deep: #6046aa;
+  --ds-color-ai-soft: #eee9fb;
+  --ds-color-ai-line: rgba(112, 82, 187, .2);
+  --ds-color-ai-50: #faf8ff;
+  --ds-color-ai-100: #eee9fb;
+  --ds-color-ai-200: #dcd2f6;
+  --ds-color-ai-300: #c5b3ee;
+  --ds-color-ai-400: #aa91e6;
+  --ds-color-ai-500: #8d73de;
+  --ds-color-ai-600: #7459c7;
+  --ds-color-ai-700: #6046aa;
+  --ds-color-ai-800: #4e398a;
+  --ds-color-ai-900: #402f70;
+
+  /* ---- Surfaces & text ---- */
+  --ds-color-surface: rgba(255, 255, 255, .72);      /* frosted panel */
+  --ds-color-surface-solid: #ffffff;
+  --ds-color-surface-subtle: rgba(255, 255, 255, .28);
+  --ds-color-surface-raised: #ffffff;
+  --ds-color-surface-muted: #f5f7f6;
+  --ds-color-surface-recessed: #f1f5f9;
+  --ds-color-surface-hover: #f1f5f9;
+  --ds-color-surface-selected: #eff8f4;
+  --ds-color-surface-overlay: rgba(3, 17, 15, .58);
+  --ds-color-text-primary: #17302e;                   /* ink */
+  --ds-color-text-secondary: #73817e;                 /* muted */
+  --ds-color-text-tertiary: #8b9793;
+  --ds-color-text-inverse: #ffffff;
+  --ds-color-border: rgba(35, 76, 69, .11);
+  --ds-color-border-strong: rgba(26, 74, 66, .14);
+
+  /* Form & table chrome (flat HMIS slate language) */
+  --ds-field-bg: #ffffff;
+  --ds-field-border: #cbd5e1;
+  --ds-field-text: #334155;
+  --ds-field-label: #64748b;
+  --ds-field-disabled-bg: #f8fafc;
+  --ds-field-disabled-text: #94a3b8;
+  --ds-field-disabled-border: #e2e8f0;
+  --ds-table-bg: #ffffff;
+  --ds-table-border: #e2e8f0;
+  --ds-table-header-bg: #f1f5f9;
+  --ds-table-header-text: #334155;
+  --ds-table-cell-text: #475569;
+  --ds-table-row-hover: #f1f5f9;
+
+  /* ---- Backgrounds: structural atmosphere (shell only, never per-screen decoration) ---- */
+  --ds-background-application:
+    radial-gradient(ellipse 78vw 82vh at 14% 10%, rgba(64, 255, 184, .075), transparent 68%),
+    radial-gradient(ellipse 78vw 82vh at 88% 18%, rgba(154, 130, 214, .18), transparent 70%),
+    radial-gradient(ellipse 62vw 66vh at 58% 3%, rgba(205, 166, 88, .1), transparent 72%),
+    radial-gradient(ellipse 62vw 66vh at 48% 106%, rgba(255, 255, 255, .72), transparent 72%),
+    linear-gradient(138deg, #f4f6f6 0%, #e9edee 48%, #e0e7e5 100%);
+  --ds-background-content: transparent;
+  --ds-background-navigation:
+    radial-gradient(320px 440px at 14% 78%, rgba(64, 255, 184, .16), transparent 72%),
+    linear-gradient(145deg, #064642 0%, #023635 88%);
+  --ds-background-neutral-canvas: #ffffff;           /* documentation / data-dense apps */
+
+  /* ---- Status (clinical tone pairs: text on bg) ---- */
+  --ds-color-status-routine: #526762;   --ds-color-status-routine-bg: rgba(211, 222, 218, .72);
+  --ds-color-status-high: #8f5c0d;      --ds-color-status-high-bg: rgba(255, 225, 160, .55);
+  --ds-color-status-urgent: #a23e3e;    --ds-color-status-urgent-bg: rgba(255, 196, 196, .55);
+  --ds-color-status-pending: #785e14;   --ds-color-status-pending-bg: rgba(255, 226, 145, .46);
+  --ds-color-status-awaiting: #6b4e82;  --ds-color-status-awaiting-bg: rgba(226, 214, 240, .6);
+  --ds-color-status-success: #176148;   --ds-color-status-success-bg: rgba(64, 255, 184, .2);
+  --ds-color-status-confirmed: #185c67; --ds-color-status-confirmed-bg: rgba(185, 230, 235, .55);
+  --ds-color-status-draft: #67736f;     --ds-color-status-draft-bg: rgba(211, 218, 216, .75);
+  --ds-color-status-error: #dc2626;     --ds-color-status-error-bg: #fef2f2;
+  --ds-color-status-info: #185c67;      --ds-color-status-info-bg: rgba(185, 230, 235, .4);
+
+  /* Status TAG tones (what StatusTag/StatusBadge actually render) */
+  --ds-tag-active: #06c190;   --ds-tag-active-bg: #f4fcfa;
+  --ds-tag-inactive: #64748b; --ds-tag-inactive-bg: #f1f5f9;
+  --ds-tag-warning: #b45309;  --ds-tag-warning-bg: #fffbeb;
+  --ds-tag-danger: #dc2626;   --ds-tag-danger-bg: #fef2f2;
+  --ds-tag-info: #2563eb;     --ds-tag-info-bg: #eff6ff;
+  --ds-tag-primary: #0d594b;  --ds-tag-primary-bg: #f0faf7;
+  --ds-tag-purple: #6046aa;   --ds-tag-purple-bg: #eee9fb;
+  --ds-tag-gold: #8f5c0d;     --ds-tag-gold-bg: #fbefd6;
+
+  /* Generic status scales (Tailwind-compatible) */
+  --ds-color-success-50: #ecfdf5; --ds-color-success-100: #d1fae5; --ds-color-success-500: #10b981; --ds-color-success-600: #059669; --ds-color-success-700: #047857;
+  --ds-color-warning-50: #fffbeb; --ds-color-warning-100: #fef3c7; --ds-color-warning-500: #f59e0b; --ds-color-warning-600: #d97706; --ds-color-warning-700: #b45309;
+  --ds-color-danger-50: #fef2f2;  --ds-color-danger-100: #fee2e2;  --ds-color-danger-500: #ef4444;  --ds-color-danger-600: #dc2626;  --ds-color-danger-700: #b91c1c;
+  --ds-color-info-50: #eff6ff;    --ds-color-info-100: #dbeafe;    --ds-color-info-500: #3b82f6;    --ds-color-info-600: #2563eb;    --ds-color-info-700: #1d4ed8;
+  --ds-color-destructive: #b42318; --ds-color-destructive-hover: #912018;
+
+  /* ---- Spacing (8-point grid; 4px for icon/label micro-adjustments only) ---- */
+  --ds-space-xs: 4px;
+  --ds-space-sm: 8px;
+  --ds-space-md: 16px;
+  --ds-space-lg: 16px;
+  --ds-space-xl: 24px;
+  --ds-space-2xl: 32px;
+  --ds-space-3xl: 48px;
+
+  /* ---- Radius ---- */
+  --ds-radius-tag: 4px;
+  --ds-radius-control: 8px;
+  --ds-radius-button: 8px;
+  --ds-radius-sm: 8px;
+  --ds-radius-md: 12px;          /* dialogs, tables, menus, action bars */
+  --ds-radius-squircle-sm: 12px; /* inner card surfaces */
+  --ds-radius-lg: 16px;
+  --ds-radius-squircle-lg: 16px; /* cards */
+  --ds-radius-pill: 999px;
+  --ds-radius-circle: 50%;
+
+  /* ---- Shadow ---- */
+  --ds-shadow-sm: 0 13px 28px rgba(82, 82, 100, .11), inset 0 1px 0 rgba(255, 255, 255, .88);
+  --ds-shadow-lg: 0 30px 70px rgba(76, 73, 105, .19), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --ds-shadow-card-flat: 0 10px 28px rgba(15, 23, 42, .065);
+  --ds-shadow-table: 0 2px 10px -4px rgba(0, 0, 0, .1);
+  --ds-shadow-menu: 0 14px 32px rgba(15, 23, 42, .15);
+  --ds-shadow-button: 0 4px 10px rgba(18, 110, 92, .16);
+  --ds-shadow-button-hover: 0 6px 14px rgba(18, 110, 92, .2);
+  --ds-shadow-dialog: 0 20px 25px -5px rgba(0, 0, 0, .1), 0 8px 10px -6px rgba(0, 0, 0, .1);
+  --ds-focus-ring: 0 0 0 3px rgba(18, 110, 92, .18);
+  --ds-focus-outline: 3px solid rgba(18, 110, 92, .2);
+
+  /* ---- Typography ---- */
+  --ds-font-family: Urbanist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --ds-font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  --ds-type-display-size: clamp(26px, 2.4vw, 38px);
+  --ds-type-page-title-size: clamp(19px, 1.65vw, 24px);
+  --ds-type-intro-title-size: clamp(18px, 1.45vw, 20px);
+  --ds-type-section-title-size: 18px;
+  --ds-type-card-title-size: 16px;
+  --ds-type-item-title-size: 14px;
+  --ds-type-body-size: 14px;
+  --ds-type-label-size: 14px;
+  --ds-type-field-label-size: 14px;
+  --ds-type-table-header-size: 14px;
+  --ds-type-caption-size: 13px;
+  --ds-type-metric-label-size: 12px;
+  --ds-type-eyebrow-size: 12px;
+  --ds-line-height-tight: 1.2;
+  --ds-line-height-body: 1.5;
+  --ds-font-regular: 400;
+  --ds-font-medium: 500;
+  --ds-font-semibold: 600;
+  --ds-font-bold: 700;
+
+  /* ---- Component dimensions ---- */
+  --ds-control-height: 44px;
+  --ds-inline-control-height: 32px;
+  --ds-button-height-sm: 32px;
+  --ds-button-height-md: 40px;
+  --ds-button-height-lg: 48px;
+  --ds-button-font-sm: 13px;
+  --ds-button-font-md: 14px;
+  --ds-button-font-lg: 14px;
+  --ds-table-header-height: 40px;
+  --ds-table-row-height: 40px;
+  --ds-table-cell-padding: 8px 16px;
+
+  /* ---- Motion: four curves, four durations — nothing else ---- */
+  --ds-ease-settle: cubic-bezier(.16, 1, .3, 1);
+  --ds-ease-enter: cubic-bezier(.2, .7, .2, 1);
+  --ds-ease-exit: cubic-bezier(.4, 0, .7, .2);
+  --ds-ease-standard: cubic-bezier(.4, 0, .2, 1);
+  --ds-duration-fast: 180ms;
+  --ds-duration-base: 300ms;
+  --ds-duration-slow: 460ms;
+  --ds-duration-overlay: 560ms;
+
+  /* Breakpoints (reference only): mobile ≤620, tablet 621–900, laptop 901–1180, desktop ≥1181 */
+}
+
+/* ================= Dark mode: neutral charcoal with Synapse green identity ================= */
+.dark-mode {
+  color-scheme: dark;
+  --ds-color-primary: #126e5c;              /* fills (checkbox, bulk bar) keep Primary */
+  --ds-color-primary-hover: #148068;
+  --ds-color-primary-deep: #78d9bd;         /* readable teal text on charcoal */
+  --ds-color-primary-soft: rgba(47, 169, 138, .14);
+  --ds-color-primary-line: rgba(120, 217, 189, .22);
+  --ds-color-ai-deep: #d7cafa;
+  --ds-color-ai-soft: rgba(141, 115, 222, .14);
+  --ds-color-ai-line: rgba(187, 166, 239, .24);
+  --ds-color-analytics-deep: #f0cf8a;
+  --ds-color-analytics-soft: rgba(201, 155, 59, .13);
+  --ds-color-analytics-line: rgba(240, 207, 138, .22);
+
+  --ds-color-surface: rgba(28, 29, 34, .94);
+  --ds-color-surface-solid: #1c1d22;
+  --ds-color-surface-subtle: rgba(255, 255, 255, .06);
+  --ds-color-surface-raised: #23242a;
+  --ds-color-surface-muted: #202126;
+  --ds-color-surface-recessed: #23242a;
+  --ds-color-surface-hover: #2c3532;
+  --ds-color-surface-selected: #173a32;
+  --ds-color-surface-overlay: rgba(0, 0, 0, .62);
+  --ds-color-text-primary: #f1f5f3;
+  --ds-color-text-secondary: #b3bfbb;
+  --ds-color-text-tertiary: #8f9b97;
+  --ds-color-text-inverse: #062f2a;
+  --ds-color-border: rgba(255, 255, 255, .08);
+  --ds-color-border-strong: rgba(64, 255, 184, .18);
+
+  --ds-field-bg: #1c1d22;
+  --ds-field-border: #393b42;
+  --ds-field-text: #f1f5f3;
+  --ds-field-label: #a2aaa7;
+  --ds-field-disabled-bg: #17181c;
+  --ds-field-disabled-text: #6f7573;
+  --ds-field-disabled-border: #2b2d32;
+  --ds-table-bg: #1c1d22;
+  --ds-table-border: rgba(255, 255, 255, .07);
+  --ds-table-header-bg: #23242a;
+  --ds-table-header-text: #abb2af;
+  --ds-table-cell-text: #d8dddb;
+  --ds-table-row-hover: rgba(64, 255, 184, .045);
+
+  --ds-background-application:
+    radial-gradient(760px 560px at 8% 84%, rgba(18, 110, 92, .15), transparent 70%),
+    radial-gradient(620px 480px at 92% 12%, rgba(64, 255, 184, .055), transparent 72%),
+    linear-gradient(135deg, #090a0c 0%, #0d0e11 52%, #111216 100%);
+  --ds-background-content: #15161a;
+  --ds-background-neutral-canvas: #15161a;
+
+  --ds-color-status-routine: #c3cbc8;   --ds-color-status-routine-bg: rgba(148, 163, 184, .14);
+  --ds-color-status-high: #f0cf8a;      --ds-color-status-high-bg: rgba(143, 92, 13, .2);
+  --ds-color-status-urgent: #ffb8b0;    --ds-color-status-urgent-bg: rgba(162, 62, 62, .2);
+  --ds-color-status-pending: #f0cf8a;   --ds-color-status-pending-bg: rgba(143, 92, 13, .2);
+  --ds-color-status-awaiting: #d7cafa;  --ds-color-status-awaiting-bg: rgba(141, 115, 222, .16);
+  --ds-color-status-success: #72e3be;   --ds-color-status-success-bg: rgba(6, 193, 144, .14);
+  --ds-color-status-confirmed: #9edbe2; --ds-color-status-confirmed-bg: rgba(24, 92, 103, .2);
+  --ds-color-status-draft: #cfd6d3;     --ds-color-status-draft-bg: rgba(148, 163, 184, .14);
+  --ds-color-status-error: #ffb8b0;     --ds-color-status-error-bg: rgba(162, 62, 62, .2);
+  --ds-color-status-info: #9edbe2;      --ds-color-status-info-bg: rgba(24, 92, 103, .2);
+
+  --ds-tag-active: #72e3be;   --ds-tag-active-bg: rgba(6, 193, 144, .14);
+  --ds-tag-inactive: #c3cbc8; --ds-tag-inactive-bg: rgba(148, 163, 184, .14);
+  --ds-tag-warning: #f0cf8a;  --ds-tag-warning-bg: rgba(143, 92, 13, .2);
+  --ds-tag-danger: #ffb8b0;   --ds-tag-danger-bg: rgba(162, 62, 62, .2);
+  --ds-tag-info: #9bc7ff;     --ds-tag-info-bg: rgba(37, 99, 235, .16);
+  --ds-tag-primary: #72e3be;  --ds-tag-primary-bg: rgba(6, 193, 144, .14);
+  --ds-tag-purple: #d7cafa;   --ds-tag-purple-bg: rgba(141, 115, 222, .18);
+  --ds-tag-gold: #f0cf8a;     --ds-tag-gold-bg: rgba(201, 155, 59, .16);
+
+  --ds-shadow-sm: 0 14px 30px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255, 255, 255, .025);
+  --ds-shadow-lg: 0 28px 68px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .03);
+  --ds-shadow-card-flat: 0 12px 28px rgba(0, 0, 0, .24);
+  --ds-shadow-table: 0 12px 28px rgba(0, 0, 0, .24);
+  --ds-shadow-menu: 0 16px 36px rgba(0, 0, 0, .38);
+  --ds-shadow-button: 0 4px 12px rgba(0, 0, 0, .2);
+  --ds-shadow-button-hover: 0 6px 14px rgba(0, 0, 0, .24);
+}

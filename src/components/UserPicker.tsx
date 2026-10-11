@@ -81,7 +81,7 @@ export default function UserPicker({ label, required, value, valueName, onChange
       <div className={'us-drop' + (open ? ' open' : '')}>
         {results.length === 0 ? (
           <div className="us-item">
-            <span className="us-item-name" style={{ color: 'var(--muted)' }}>
+            <span className="us-item-name" style={{ color: 'var(--ds-color-text-secondary)' }}>
               No results
             </span>
           </div>

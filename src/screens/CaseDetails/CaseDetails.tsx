@@ -25,7 +25,7 @@ import type { Morbidit_morbidityattendee_userses } from '../../generated/models/
 import MultiSelect from '../../components/MultiSelect';
 import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import { loadCaseState } from './dataLoad';
-import { CAPA_ACTION_CLOSED, MORBIDITY_STATUS as STATUS_VALUE, OVERDUE_LOCKED_TABS, computeMorbidityStatus, isPeerReviewComplete, isTabComplete } from './caseStatus';
+import { CAPA_ACTION_CLOSED, CAPA_ACTION_NEW, MORBIDITY_STATUS as STATUS_VALUE, OVERDUE_LOCKED_TABS, computeMorbidityStatus, isPeerReviewComplete, isTabComplete } from './caseStatus';
 import { Morbidit_morbiditycasesService } from '../../generated/services/Morbidit_morbiditycasesService';
 import type { CaseState, TabId } from './types';
 import { TABS } from './types';
@@ -248,10 +248,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
     <div className="wrap">
       <div className="case-head">
         <button className="ch-back" onClick={onBack}>
-          <svg className="icon" viewBox="0 0 24 24">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>{' '}
+          <Icon name="arrowLeft" />{' '}
           Case Registry
         </button>
         <div className="ch-row">
@@ -276,17 +273,12 @@ export default function CaseDetails({ caseId, onBack }: Props) {
               title={locked ? 'Locked: enter the delay reason to continue' : undefined}
             >
               {locked ? (
-                <svg className="icon" viewBox="0 0 24 24">
-                  <rect x="3" y="11" width="18" height="11" rx="2" />
-                  <path d="M7 11V7a5 5 0 0110 0v4" />
-                </svg>
+                <Icon name="lock" />
               ) : null}
               {t.label}
               {complete ? (
                 <span className="tab-check" title="Section complete and saved">
-                  <svg viewBox="0 0 24 24">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
                 </span>
               ) : null}
             </button>
@@ -640,12 +632,7 @@ function MeetingPanel({
       <div className="bento">
         <div className="bento-head">
           <div className="bento-title">
-            <svg className="icon" viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
+            <Icon name="calendar" />
             Meeting Scheduling
           </div>
         </div>
@@ -752,7 +739,7 @@ function MeetingPanel({
             ) : null}
           </div>
         </div>
-        <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 14 }}>
+        <div style={{ borderTop: '1px solid var(--ds-color-border)', marginTop: 6, paddingTop: 14 }}>
           <div className="field" style={{ maxWidth: 340 }}>
             <label className="field-lbl">
               Schedule Meeting (Date &amp; Time) <span className="nr-required">*</span>
@@ -864,10 +851,7 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
       <div className="bento">
         <div className="bento-head">
           <div className="bento-title">
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </svg>
+            <Icon name="fileMedical" />
             Case Scenario
           </div>
         </div>
@@ -1111,11 +1095,9 @@ function PeerReviewForm({
       if (!firstText.trim()) missing.push('First Peer Reviewer');
     } else if (!firstId) missing.push('Select Peer Reviewer');
     if (!cm.trim()) missing.push('Clinical Management Assessment');
-    if (!soc.trim()) missing.push('Standard of Care Assessment');
     if (!pit.trim()) missing.push('Identified Clinical Pitfalls');
     if (preventable == null) missing.push('Was the outcome judged to be preventable?');
     if (gap == null) missing.push('Is there a gap between procedures and practice?');
-    if (!rrs.trim()) missing.push('Possible Clinical Preventive Action');
     if (co === '') missing.push('Causality Opinion');
     if (oo === '') missing.push('Overall Opinion');
     if (second === true) {
@@ -1123,11 +1105,9 @@ function PeerReviewForm({
         if (!secondText.trim()) missing.push('Second Peer Reviewer');
       } else if (!secondId) missing.push('Second Peer Reviewer');
       if (!cm2.trim()) missing.push('Second Clinical Management Assessment');
-      if (!soc2.trim()) missing.push('Second Standard of Care Assessment');
       if (!pit2.trim()) missing.push('Second Identified Clinical Pitfalls');
       if (preventable2 == null) missing.push('Second: Was the outcome judged to be preventable?');
       if (gap2 == null) missing.push('Second: Is there a gap between procedures and practice?');
-      if (!rrs2.trim()) missing.push('Second Possible Clinical Preventive Action');
       if (co2 === '') missing.push('Second Causality Opinion');
       if (oo2 === '') missing.push('Second Overall Opinion');
     }
@@ -1243,7 +1223,7 @@ function PeerReviewForm({
         </div>
         <div className="field full">
           <label className="field-lbl">
-            Standard of Care Assessment <span className="nr-required">*</span>
+            Standard of Care Assessment
           </label>
           <textarea className="field-input" rows={3} maxLength={2000} value={soc} onChange={(e) => d(setSoc)(e.target.value)} />
         </div>
@@ -1268,7 +1248,7 @@ function PeerReviewForm({
         </div>
         <div className="field full">
           <label className="field-lbl">
-            Possible Clinical Preventive Action <span className="nr-required">*</span>
+            Possible Clinical Preventive Action
           </label>
           <textarea className="field-input" rows={3} maxLength={2000} value={rrs} onChange={(e) => d(setRrs)(e.target.value)} />
         </div>
@@ -1294,7 +1274,7 @@ function PeerReviewForm({
         </div>
         <BoolToggle value={second} onChange={d(setSecond)} />
         {second === true && (
-          <div style={{ marginTop: 14, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+          <div style={{ marginTop: 14, borderTop: '1px solid var(--ds-color-border)', paddingTop: 14 }}>
             <div className="form-grid">
               <div className="field">
                 <label className="field-lbl">
@@ -1325,7 +1305,7 @@ function PeerReviewForm({
             </div>
             <div className="field full">
               <label className="field-lbl">
-                Standard of Care Assessment <span className="nr-required">*</span>
+                Standard of Care Assessment
               </label>
               <textarea className="field-input" rows={3} maxLength={2000} value={soc2} onChange={(e) => d(setSoc2)(e.target.value)} />
             </div>
@@ -1350,7 +1330,7 @@ function PeerReviewForm({
             </div>
             <div className="field full">
               <label className="field-lbl">
-                Possible Clinical Preventive Action <span className="nr-required">*</span>
+                Possible Clinical Preventive Action
               </label>
               <textarea className="field-input" rows={3} maxLength={2000} value={rrs2} onChange={(e) => d(setRrs2)(e.target.value)} />
             </div>
@@ -1665,10 +1645,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
               setPfbModalOpen(true);
             }}
           >
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            <Icon name="plus" />
             Add Physician Feedback
           </button>
         </div>
@@ -1730,10 +1707,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
               setArModalOpen(true);
             }}
           >
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            <Icon name="plus" />
             Add Additional Remark
           </button>
         </div>
@@ -1968,16 +1942,19 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
           morbidit_capaactiontype: row.type,
           morbidit_decisionoutcome: row.decisionOutcome,
           morbidit_action: row.action,
-          morbidit_capaactionstatus: row.status,
           morbidit_deadline: new Date(row.deadline).toISOString(),
           'morbidit_TaskOwner@odata.bind': `/systemusers(${row.ownerId})`,
           'morbidit_DirectTaskOwnerManger@odata.bind': `/systemusers(${row.managerId})`,
         };
+        // Status is read-only in the app: new actions start as New, and Power Automate moves them on.
+        // Edits never send it, so they can't overwrite a status the flow has set.
         let actionId = row.id;
         if (actionId) {
           await Morbidit_capaactionsesService.update(actionId, actionData as never);
+          actionData.morbidit_capaactionstatus = originalById.get(actionId)?.morbidit_capaactionstatus ?? row.status;
         } else {
           actionData['morbidit_CAPA@odata.bind'] = `/morbidit_capas(${id})`;
+          actionData.morbidit_capaactionstatus = CAPA_ACTION_NEW;
           actionData.statecode = 0;
           const res = await Morbidit_capaactionsesService.create(actionData as never);
           actionId = res.data?.morbidit_capaactionsid || '';
@@ -2043,10 +2020,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
               setModalOpen(true);
             }}
           >
-            <svg className="icon" viewBox="0 0 24 24">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            <Icon name="plus" />
             Add CAPA Action
           </button>
         </div>
@@ -2105,7 +2079,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                         : '—'}
                     </td>
                     <td>{a.ownerName || '—'}</td>
-                    <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{a.deadline ? fmtDate(a.deadline) : '—'}</td>
+                    <td className="num">{a.deadline ? fmtDate(a.deadline) : '—'}</td>
                     <td>
                       <span className={'badge ' + statusCls}>{status}</span>
                     </td>
