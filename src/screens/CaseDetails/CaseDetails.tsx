@@ -1115,7 +1115,7 @@ function PeerReviewForm({
     if (!pit.trim()) missing.push('Identified Clinical Pitfalls');
     if (preventable == null) missing.push('Was the outcome judged to be preventable?');
     if (gap == null) missing.push('Is there a gap between procedures and practice?');
-    if (!rrs.trim()) missing.push('Risk Reduction Strategies');
+    if (!rrs.trim()) missing.push('Possible Clinical Preventive Action');
     if (co === '') missing.push('Causality Opinion');
     if (oo === '') missing.push('Overall Opinion');
     if (second === true) {
@@ -1127,7 +1127,7 @@ function PeerReviewForm({
       if (!pit2.trim()) missing.push('Second Identified Clinical Pitfalls');
       if (preventable2 == null) missing.push('Second: Was the outcome judged to be preventable?');
       if (gap2 == null) missing.push('Second: Is there a gap between procedures and practice?');
-      if (!rrs2.trim()) missing.push('Second Risk Reduction Strategies');
+      if (!rrs2.trim()) missing.push('Second Possible Clinical Preventive Action');
       if (co2 === '') missing.push('Second Causality Opinion');
       if (oo2 === '') missing.push('Second Overall Opinion');
     }
@@ -1268,7 +1268,7 @@ function PeerReviewForm({
         </div>
         <div className="field full">
           <label className="field-lbl">
-            Risk Reduction Strategies <span className="nr-required">*</span>
+            Possible Clinical Preventive Action <span className="nr-required">*</span>
           </label>
           <textarea className="field-input" rows={3} maxLength={2000} value={rrs} onChange={(e) => d(setRrs)(e.target.value)} />
         </div>
@@ -1350,7 +1350,7 @@ function PeerReviewForm({
             </div>
             <div className="field full">
               <label className="field-lbl">
-                Risk Reduction Strategies <span className="nr-required">*</span>
+                Possible Clinical Preventive Action <span className="nr-required">*</span>
               </label>
               <textarea className="field-input" rows={3} maxLength={2000} value={rrs2} onChange={(e) => d(setRrs2)(e.target.value)} />
             </div>

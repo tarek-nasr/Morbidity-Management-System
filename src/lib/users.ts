@@ -51,6 +51,17 @@ async function getBusinessUnitNames(ids: string[]): Promise<Record<string, strin
   return buNameCache;
 }
 
+/** Job title of the signed-in user, looked up by their Entra (Azure AD) object id. */
+export async function getJobTitleByObjectId(objectId: string): Promise<string | undefined> {
+  const res = await SystemusersService.getAll({
+    select: ['systemuserid', 'jobtitle', 'title'],
+    filter: `azureactivedirectoryobjectid eq ${objectId}`,
+    top: 1,
+  });
+  const u = res.data?.[0];
+  return u?.jobtitle || u?.title || undefined;
+}
+
 /** Loads a page of active users (used to hydrate user pickers with a starter list / resolve ids to names). */
 export async function loadUsers(top = 200): Promise<UserLite[]> {
   const res = await SystemusersService.getAll({

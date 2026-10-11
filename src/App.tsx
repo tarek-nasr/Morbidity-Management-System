@@ -3,6 +3,7 @@ import { getContext } from '@microsoft/power-apps/app';
 import './App.css';
 import { ToastProvider } from './lib/toast';
 import Icon from './components/Icon';
+import { getJobTitleByObjectId } from './lib/users';
 import type { NavParams, ViewName } from './types';
 import Dashboard from './screens/Dashboard';
 import Registry from './screens/Registry';
@@ -14,6 +15,7 @@ function AppShell() {
   const [params, setParams] = useState<NavParams>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userName, setUserName] = useState('Clinical Governance');
+  const [jobTitle, setJobTitle] = useState('');
   const [registryKey, setRegistryKey] = useState(0);
   const [dashboardKey, setDashboardKey] = useState(0);
   const [detailsKey, setDetailsKey] = useState(0);
@@ -22,6 +24,7 @@ function AppShell() {
     getContext()
       .then((ctx) => {
         if (ctx?.user?.fullName) setUserName(ctx.user.fullName);
+        if (ctx?.user?.objectId) return getJobTitleByObjectId(ctx.user.objectId).then((t) => setJobTitle(t || ''));
       })
       .catch(() => {});
   }, []);
@@ -51,21 +54,12 @@ function AppShell() {
           </div>
           <span className="tb-brand" title="Morbidity and Mortality">M&amp;M</span>
           <span className="tb-brand-full">Morbidity and Mortality</span>
-          <span className="tb-divider" />
-          <span className="tb-org">Andalusia Healthcare Group</span>
         </div>
         <div className="tb-right">
-          <div className="tb-bell">
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 01-3.46 0" />
-            </svg>
-            <span className="dot">1</span>
-          </div>
           <div className="tb-user">
             <div className="tb-user-info" style={{ textAlign: 'right' }}>
               <div className="tb-user-name">{userName}</div>
-              <div className="tb-user-role">Can submit cases</div>
+              {jobTitle && <div className="tb-user-role">{jobTitle}</div>}
             </div>
             <div className="tb-avatar">{initials}</div>
           </div>

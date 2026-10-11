@@ -431,7 +431,7 @@
         },
         "morbidit_riskreductionstrategies": {
           "type": "string",
-          "title": "Risk Reduction Strategies",
+          "title": "Possible Clinical Preventive Action",
           "x-ms-dataverse-attribute": "morbidit_riskreductionstrategies",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_RiskReductionStrategies",
@@ -590,7 +590,7 @@
         },
         "morbidit_secondriskreductionstrategies": {
           "type": "string",
-          "title": "Risk Reduction Strategies",
+          "title": "Possible Clinical Preventive Action",
           "x-ms-dataverse-attribute": "morbidit_secondriskreductionstrategies",
           "x-ms-dataverse-type": "MemoType",
           "x-ms-schema-name": "morbidit_SecondRiskReductionStrategies",

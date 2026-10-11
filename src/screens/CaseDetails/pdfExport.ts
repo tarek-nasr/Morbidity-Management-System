@@ -157,7 +157,7 @@ export function exportCaseReport(state: CaseState): void {
       ['Outcome Judged Preventable?', boolLabel(pr.morbidit_wastheoutcomejudgedtobepreventable)],
       ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_isthereagapbetweenproceduresandpractice)],
     ]);
-    kv('Risk Reduction Strategies', pr.morbidit_riskreductionstrategies);
+    kv('Possible Clinical Preventive Action', pr.morbidit_riskreductionstrategies);
     kvRow([
       ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_causalityopinion)],
       ['Overall Opinion', labelOf(OVERALL, pr.morbidit_overallopinion)],
@@ -175,7 +175,7 @@ export function exportCaseReport(state: CaseState): void {
         ['Outcome Judged Preventable?', boolLabel(pr.morbidit_secondwastheoutcomejudgedtobepreventable)],
         ['Gap Between Procedures & Practice?', boolLabel(pr.morbidit_secondthereagapbetweenprocedureandpractice)],
       ]);
-      kv('Risk Reduction Strategies', pr.morbidit_secondriskreductionstrategies);
+      kv('Possible Clinical Preventive Action', pr.morbidit_secondriskreductionstrategies);
       kvRow([
         ['Causality Opinion', labelOf(CAUSALITY_OP, pr.morbidit_secondcausalityopinion)],
         ['Overall Opinion', labelOf(OVERALL, pr.morbidit_secondoverallopinion)],
