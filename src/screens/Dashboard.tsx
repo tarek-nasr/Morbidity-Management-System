@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Morbidit_morbiditycasesService } from '../generated/services/Morbidit_morbiditycasesService';
-import { Morbidit_maiscoringsService } from '../generated/services/Morbidit_maiscoringsService';
-import { Morbidit_peerreviewsService } from '../generated/services/Morbidit_peerreviewsService';
-import { Morbidit_morbidityattendeesService } from '../generated/services/Morbidit_morbidityattendeesService';
-import { Morbidit_morbiditypitfallsesService } from '../generated/services/Morbidit_morbiditypitfallsesService';
-import { Morbidit_capaactionsesService } from '../generated/services/Morbidit_capaactionsesService';
-import { Morbidit_capasService } from '../generated/services/Morbidit_capasService';
-import { Morbidit_casescenariosService } from '../generated/services/Morbidit_casescenariosService';
+import { Morbidit_capaactionsesService, Morbidit_capasService, Morbidit_casescenariosService, Morbidit_maiscoringsService, Morbidit_morbidityattendeesService, Morbidit_morbiditycasesService, Morbidit_morbiditypitfallsesService, Morbidit_peerreviewsService } from '../lib/tables';
 import type { Morbidit_morbiditycases } from '../generated/models/Morbidit_morbiditycasesModel';
 import type { Morbidit_maiscorings } from '../generated/models/Morbidit_maiscoringsModel';
 import type { Morbidit_peerreviews } from '../generated/models/Morbidit_peerreviewsModel';

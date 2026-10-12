@@ -1,126 +1,25 @@
 {
   "version": "1.0",
-  "appId": "53676b34-66b6-4f1f-bf9f-105c2134fbdb",
+  "appId": "71d62513-532c-4e0a-a058-42bf0f78829d",
   "appDisplayName": "Morbidity and Mortality",
   "region": "prod",
   "appType": "CodeApp",
-  "environmentId": "9ce6fb09-5b63-e9f4-9185-b707b4b3425e",
+  "environmentId": "cd78a59b-e16f-e4aa-b0a1-8e450a70ed56",
   "description": " ",
   "buildPath": "./dist",
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
-  "connectionReferences": {},
-  "databaseReferences": {
-    "default.cds": {
-      "dataSources": {
-        "additionalremarks": {
-          "entitySetName": "morbidit_additionalremarks",
-          "logicalName": "morbidit_additionalremark",
-          "isHidden": false
-        },
-        "capas": {
-          "entitySetName": "morbidit_capas",
-          "logicalName": "morbidit_capa",
-          "isHidden": false
-        },
-        "capaactions": {
-          "entitySetName": "morbidit_capaactionses",
-          "logicalName": "morbidit_capaactions",
-          "isHidden": false
-        },
-        "casescenarios": {
-          "entitySetName": "morbidit_casescenarios",
-          "logicalName": "morbidit_casescenario",
-          "isHidden": false
-        },
-        "clinicalappraisals": {
-          "entitySetName": "morbidit_clinicalappraisals",
-          "logicalName": "morbidit_clinicalappraisal",
-          "isHidden": false
-        },
-        "ipdvisits": {
-          "entitySetName": "ipd_visits",
-          "logicalName": "ipd_visit",
-          "isHidden": false
-        },
-        "maiscorings": {
-          "entitySetName": "morbidit_maiscorings",
-          "logicalName": "morbidit_maiscoring",
-          "isHidden": false
-        },
-        "morbidityattendees": {
-          "entitySetName": "morbidit_morbidityattendees",
-          "logicalName": "morbidit_morbidityattendee",
-          "isHidden": false
-        },
-        "morbiditycases": {
-          "entitySetName": "morbidit_morbiditycases",
-          "logicalName": "morbidit_morbiditycase",
-          "isHidden": false
-        },
-        "morbiditypitfalls": {
-          "entitySetName": "morbidit_morbiditypitfallses",
-          "logicalName": "morbidit_morbiditypitfalls",
-          "isHidden": false
-        },
-        "peerreviews": {
-          "entitySetName": "morbidit_peerreviews",
-          "logicalName": "morbidit_peerreview",
-          "isHidden": false
-        },
-        "physicianfeedbacks": {
-          "entitySetName": "morbidit_physicianfeedbacks",
-          "logicalName": "morbidit_physicianfeedback",
-          "isHidden": false
-        },
-        "users": {
-          "entitySetName": "systemusers",
-          "logicalName": "systemuser",
-          "isHidden": false
-        },
-        "businessunits": {
-          "entitySetName": "businessunits",
-          "logicalName": "businessunit",
-          "isHidden": false
-        },
-        "securityroles": {
-          "entitySetName": "roles",
-          "logicalName": "role",
-          "isHidden": false
-        },
-        "morbidityattendee_departments": {
-          "entitySetName": "morbidit_morbidityattendee_departments",
-          "logicalName": "morbidit_morbidityattendee_department",
-          "isHidden": false
-        },
-        "morbidityattendee_specialties": {
-          "entitySetName": "morbidit_morbidityattendee_specialtieses",
-          "logicalName": "morbidit_morbidityattendee_specialties",
-          "isHidden": false
-        },
-        "specialties": {
-          "entitySetName": "crd04_specialtieses",
-          "logicalName": "crd04_specialties",
-          "isHidden": false
-        },
-        "departments": {
-          "entitySetName": "cr603_chklst_departmentses",
-          "logicalName": "cr603_chklst_departments",
-          "isHidden": false
-        },
-        "morbidityattendee_users": {
-          "entitySetName": "morbidit_morbidityattendee_userses",
-          "logicalName": "morbidit_morbidityattendee_users",
-          "isHidden": false
-        },
-        "capaaction_pitfalls": {
-          "entitySetName": "morbidit_capaaction_pitfallses",
-          "logicalName": "morbidit_capaaction_pitfalls",
-          "isHidden": false
-        }
-      },
-      "environmentVariableName": ""
+  "connectionReferences": {
+    "d195c80a-d5e7-4d2c-acd0-0a96f2b39034": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+      "displayName": "Microsoft Dataverse",
+      "dataSources": [
+        "commondataserviceforapps"
+      ],
+      "authenticationType": "Oauth",
+      "dataSets": {}
     }
-  }
+  },
+  "databaseReferences": {}
 }

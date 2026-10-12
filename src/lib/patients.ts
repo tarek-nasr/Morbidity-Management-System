@@ -1,5 +1,5 @@
-import { Ipd_visitsService } from '../generated/services/Ipd_visitsService';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
+import { Ipd_visitsService } from './tables';
 import { odataEscape } from './format';
 
 export type SearchScope = 'all' | 'mrn' | 'code' | 'name' | 'phone';

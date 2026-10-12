@@ -1,6 +1,5 @@
-import { SystemusersService } from '../generated/services/SystemusersService';
-import { BusinessunitsService } from '../generated/services/BusinessunitsService';
 import { odataEscape } from './format';
+import { BusinessunitsService, SystemusersService } from './tables';
 
 export interface UserLite {
   id: string;

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Morbidit_maiscoringsService, Morbidit_morbiditypitfallsesService } from '../../lib/tables';
 import type { Morbidit_maiscorings } from '../../generated/models/Morbidit_maiscoringsModel';
 import type { Morbidit_morbiditypitfallses } from '../../generated/models/Morbidit_morbiditypitfallsesModel';
-import { Morbidit_maiscoringsService } from '../../generated/services/Morbidit_maiscoringsService';
-import { Morbidit_morbiditypitfallsesService } from '../../generated/services/Morbidit_morbiditypitfallsesService';
 import { computeMAI, type PitfallLike } from '../../lib/maiEngine';
 import { SEVERITY_META, PILLAR4, PHYS_LABELS, PRIOR_LABELS, COMO_LABELS, ERRORTYPE } from '../../lib/optionSets';
 import { useToast } from '../../lib/useToast';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Morbidit_morbiditycasesService } from '../lib/tables';
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
-import { Morbidit_morbiditycasesService } from '../generated/services/Morbidit_morbiditycasesService';
 import { getPatientById, searchPatients, type SearchScope } from '../lib/patients';
 import { fmtDate } from '../lib/format';
 import { CASE_REVIEW_CRITERIA, TRIGGER_GROUPS } from '../lib/optionSets';

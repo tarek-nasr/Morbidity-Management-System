@@ -1,6 +1,5 @@
-import { Crd04_specialtiesesService } from '../generated/services/Crd04_specialtiesesService';
-import { Cr603_chklst_departmentsesService } from '../generated/services/Cr603_chklst_departmentsesService';
 import { timed } from './timing';
+import { Cr603_chklst_departmentsesService, Crd04_specialtiesesService } from './tables';
 
 export interface LookupOption {
   id: string;
