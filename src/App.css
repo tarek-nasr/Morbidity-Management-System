@@ -81,7 +81,8 @@ svg.icon.icon-spin{animation:spin .9s linear infinite;}
 .app-main{margin-inline-start:var(--sidebar-w);padding-top:var(--topbar-h);min-height:100vh;}
 .app-screen{display:none;}
 .app-screen.active{display:block;}
-.wrap{max-width:1180px;margin:0 auto;padding:24px 24px 64px;}
+/* Fill the space beside the navigation; cap only on very wide monitors so lines stay readable. */
+.wrap{max-width:1760px;margin:0 auto;padding:24px 32px 64px;}
 .page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px;}
 .ph-title{font:700 var(--ds-type-intro-title-size)/var(--ds-line-height-tight) var(--font);letter-spacing:-.3px;color:var(--ink);}
 .ph-sub{font-size:13px;color:var(--muted);margin-top:4px;}
@@ -354,6 +355,10 @@ textarea.field-input{min-height:74px;}
 .ftab{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;border-radius:var(--ds-radius-pill);border:1px solid var(--ds-table-border);background:var(--solid);color:var(--ds-color-neutral-600);font:600 13px var(--font);cursor:pointer;transition:background var(--ds-duration-fast),border-color var(--ds-duration-fast),color var(--ds-duration-fast);}
 .ftab:hover{border-color:#9FC8BC;color:var(--primary);}
 .ftab.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+/* Filter fields share the row and wrap onto a new line only when they get too narrow. */
+.filter-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 14px;margin-bottom:16px;}
+.filter-bar>.field{flex:1 1 170px;margin-bottom:0;}
+.filter-bar>.btn{flex-shrink:0;}
 .search-wrap{position:relative;}
 .search-wrap svg.icon{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--ds-field-label);}
 .search-input{height:40px;padding:0 12px 0 38px;border:1px solid var(--ds-field-border);border-radius:var(--ds-radius-control);font:400 14px var(--font);color:var(--ds-field-text);background:var(--ds-field-bg);outline:none;width:330px;max-width:100%;transition:border-color var(--ds-duration-fast);}
@@ -468,7 +473,7 @@ svg.icon.nr-card-icon{width:34px;height:34px;padding:8px;border-radius:11px;back
 .dash-note{font-size:13px;color:var(--muted);margin-top:12px;}
 
 /* ---------- Responsive ---------- */
-@media(max-width:1180px){.wrap{padding:20px 18px 56px;}}
+@media(max-width:1180px){.wrap{padding:20px 20px 56px;}}
 @media(max-width:960px){.form-grid,.ov-grid,.g5,.g4,.npc-grid,.dash-grid,.dash-sub-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:767px){
   .tb-menu-btn{display:inline-flex;}

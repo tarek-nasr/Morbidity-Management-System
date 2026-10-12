@@ -407,20 +407,20 @@ export default function Dashboard() {
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
-        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+      <div className="filter-bar">
+        <div className="field">
           <label className="field-lbl">BU</label>
           <MultiSelect placeholder="All BUs" options={buOptions} selected={bu} onChange={setBu} />
         </div>
-        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+        <div className="field">
           <label className="field-lbl">Specialty</label>
           <MultiSelect placeholder="All Specialties" options={specialtyOptions} selected={specialty} onChange={setSpecialty} searchable />
         </div>
-        <div className="field" style={{ marginBottom: 0, minWidth: 160 }}>
+        <div className="field">
           <label className="field-lbl">Doctor</label>
           <MultiSelect placeholder="All Doctors" options={doctorOptions} selected={doctor} onChange={setDoctor} searchable />
         </div>
-        <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
+        <div className="field">
           <label className="field-lbl">Created From</label>
           <input
             className="field-input"
@@ -433,7 +433,7 @@ export default function Dashboard() {
             }}
           />
         </div>
-        <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
+        <div className="field">
           <label className="field-lbl">Created To</label>
           <input
             className="field-input"
