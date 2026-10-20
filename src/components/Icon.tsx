@@ -15,6 +15,7 @@ import {
   CloseSquare,
   DocumentDownload,
   DocumentText,
+  DocumentUpload,
   Edit2,
   ExportSquare,
   Eye,
@@ -24,8 +25,11 @@ import {
   Hierarchy,
   Hospital,
   InfoCircle,
+  Layer,
+  Link21,
   Lock1,
   Menu,
+  Paperclip2,
   Profile,
   ProfileCircle,
   Refresh2,
@@ -85,8 +89,13 @@ const ICONS = {
   eye: Eye,
   stethoscope: Health,
   menu: Menu,
+  layers: Layer,
   lock: Lock1,
   pulse: Activity,
+  attach: Paperclip2,
+  upload: DocumentUpload,
+  download: DocumentDownload,
+  link: Link21,
 } satisfies Record<string, IconsaxIcon>;
 
 export type IconName = keyof typeof ICONS;

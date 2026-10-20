@@ -1883,6 +1883,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "morbidit_casescenarioattachments": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_casescenarioattachmentid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "morbidit_casescenarios": {
     "tableId": "",
     "version": "",

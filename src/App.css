@@ -21,7 +21,7 @@
   --hover:var(--ds-color-surface-hover);
   --selected:var(--ds-color-surface-selected);
   --topbar-h:64px;
-  --sidebar-w:232px;
+  --sidebar-w:272px; /* same width as the Andalusia Pulse menu (--psn-sidebar-w) */
 }
 .dark-mode{--card-border:rgba(255,255,255,.08);}
 
@@ -56,8 +56,20 @@ svg.icon.icon-spin{animation:spin .9s linear infinite;}
 .tb-user-role{font:500 12px/1.3 var(--font);color:var(--muted);}
 .tb-avatar{width:34px;height:34px;border-radius:50%;background:var(--primary-soft);color:var(--ds-color-primary-700);display:flex;align-items:center;justify-content:center;font:700 13px var(--font);flex-shrink:0;}
 .dark-mode .tb-avatar{color:var(--ds-color-primary-deep);}
-.tb-menu-btn{display:none;width:40px;height:40px;border-radius:10px;border:1px solid #DBE3E0;background:var(--solid);color:#53645F;cursor:pointer;align-items:center;justify-content:center;flex-shrink:0;}
-.tb-menu-btn svg.icon{width:20px;height:20px;}
+.tb-icon-btn{display:inline-flex;width:40px;height:40px;border-radius:10px;border:1px solid #DBE3E0;background:var(--solid);color:#53645F;cursor:pointer;align-items:center;justify-content:center;flex-shrink:0;transition:background var(--ds-duration-fast),border-color var(--ds-duration-fast),color var(--ds-duration-fast);}
+.tb-icon-btn:hover{background:#F5F8F7;}
+.tb-icon-btn.active{background:var(--selected);border-color:#9FC8BC;color:var(--primary);}
+.tb-icon-btn svg.icon{width:20px;height:20px;}
+.dark-mode .tb-icon-btn{background:var(--ds-color-surface-raised);border-color:#383B40;color:#CBD4D1;}
+.tb-icon-btn.pulse-toggle{color:var(--primary);}
+.tb-icon-btn.pulse-toggle:hover,.tb-icon-btn.pulse-toggle.active{background:var(--primary-soft);border-color:var(--primary-line);}
+/* Andalusia Pulse shared navigation: its default layer (40) sits under this header (60) and the M&M
+   sidebar (50/70), so it opened underneath them. Lift the drawer and its backdrop above both;
+   dialogs (500) and toasts (600) stay on top. Set directly as well as via the variable. */
+.psn-root.pulse-nav{--psn-z:400;}
+.psn-root.pulse-nav .psn-sidebar{z-index:400;}
+.psn-root.pulse-nav .psn-backdrop{z-index:395;}
+.tb-menu-btn{display:none;}
 
 /* ---------- Navigation (always dark teal) ---------- */
 .sidebar{width:var(--sidebar-w);position:fixed;top:var(--topbar-h);left:0;bottom:0;background:var(--ds-background-navigation);display:flex;flex-direction:column;z-index:50;padding-top:8px;}
@@ -75,7 +87,6 @@ svg.icon.icon-spin{animation:spin .9s linear infinite;}
 .sb-perm{display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,.78);margin-bottom:4px;}
 .perm-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
 .sidebar-backdrop{display:none;position:fixed;inset:0;top:var(--topbar-h);background:var(--ds-color-surface-overlay);backdrop-filter:blur(5px);z-index:45;}
-.sidebar-backdrop.open{display:block;}
 
 /* ---------- Content ---------- */
 .app-main{margin-inline-start:var(--sidebar-w);padding-top:var(--topbar-h);min-height:100vh;}
@@ -307,6 +318,14 @@ textarea.field-input{min-height:74px;}
 .capa-pitfall{font-size:14px;line-height:1.4;}
 .capa-pitfall+.capa-pitfall{margin-top:6px;padding-top:6px;border-top:1px dashed var(--ds-table-border);}
 
+/* ---------- Case Scenario attachments ---------- */
+.att-drop{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;padding:14px 16px;border:1.5px dashed var(--ds-field-border);border-radius:var(--ds-radius-md);background:var(--ds-color-surface-muted);color:var(--muted);font:500 13px/1.5 var(--font);text-align:center;cursor:pointer;transition:border-color var(--ds-duration-fast),background var(--ds-duration-fast);}
+.att-drop svg.icon{width:22px;height:22px;color:var(--primary);flex-shrink:0;}
+.att-drop strong{color:var(--primary);font-weight:600;}
+.att-drop:hover,.att-drop.over{border-color:var(--primary);background:var(--selected);}
+.att-drop:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+a.icon-btn{text-decoration:none;}
+
 /* ---------- Multi-user picker / attendance ---------- */
 .mup .msel-btn{color:var(--dim);}
 .mup-panel{max-height:340px;padding:0 0 6px;}
@@ -477,6 +496,7 @@ svg.icon.nr-card-icon{width:34px;height:34px;padding:8px;border-radius:11px;back
 @media(max-width:960px){.form-grid,.ov-grid,.g5,.g4,.npc-grid,.dash-grid,.dash-sub-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:767px){
   .tb-menu-btn{display:inline-flex;}
+  .sidebar-backdrop.open{display:block;}
   .tb-user{padding:4px;border-radius:50%;min-height:0;}
   .tb-user-info,.tb-brand-full{display:none;}
   .tb-brand{display:inline;}

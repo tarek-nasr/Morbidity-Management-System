@@ -33,6 +33,7 @@ import UserPicker from '../../components/UserPicker';
 import MultiUserPicker from '../../components/MultiUserPicker';
 import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
+import ScenarioAttachments from './ScenarioAttachments';
 import { CapaActionModal, ConfirmModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { exportCaseReport } from './pdfExport';
 
@@ -293,7 +294,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         />
       )}
       {activeTab === 'scenario' && (
-        <ScenarioPanel caseId={caseId} scenario={state.scenario} onSaved={(sc) => setState((s) => (s ? { ...s, scenario: sc } : s))} />
+        <ScenarioPanel caseId={caseId} scenario={state.scenario} patient={state.patient} onSaved={(sc) => setState((s) => (s ? { ...s, scenario: sc } : s))} />
       )}
       {activeTab === 'peer' && (
         <PeerPanel
@@ -777,7 +778,7 @@ function CharCount({ value, max }: { value: string; max: number }) {
   );
 }
 
-function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario: Morbidit_casescenarios | null; onSaved: (s: Morbidit_casescenarios) => void }) {
+function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string; scenario: Morbidit_casescenarios | null; patient: CaseState['patient']; onSaved: (s: Morbidit_casescenarios) => void }) {
   const { toast } = useToast();
   const [timeline, setTimeline] = useState(scenario?.morbidit_admissiontimelinechronological || '');
   const [decisions, setDecisions] = useState(scenario?.morbidit_clinicaldecisionpoints || '');
@@ -889,6 +890,7 @@ function ScenarioPanel({ caseId, scenario, onSaved }: { caseId: string; scenario
         </div>
         <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
       </div>
+      <ScenarioAttachments caseId={caseId} scenarioId={scenario?.morbidit_casescenarioid} patient={patient} />
     </div>
   );
 }

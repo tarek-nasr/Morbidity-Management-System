@@ -14,6 +14,7 @@ export * as Morbidit_additionalremarksModel from './models/Morbidit_additionalre
 export * as Morbidit_capaaction_pitfallsesModel from './models/Morbidit_capaaction_pitfallsesModel';
 export * as Morbidit_capaactionsesModel from './models/Morbidit_capaactionsesModel';
 export * as Morbidit_capasModel from './models/Morbidit_capasModel';
+export * as Morbidit_casescenarioattachmentsModel from './models/Morbidit_casescenarioattachmentsModel';
 export * as Morbidit_casescenariosModel from './models/Morbidit_casescenariosModel';
 export * as Morbidit_clinicalappraisalsModel from './models/Morbidit_clinicalappraisalsModel';
 export * as Morbidit_maiscoringsModel from './models/Morbidit_maiscoringsModel';
@@ -38,6 +39,7 @@ export * from './services/Morbidit_additionalremarksService';
 export * from './services/Morbidit_capaaction_pitfallsesService';
 export * from './services/Morbidit_capaactionsesService';
 export * from './services/Morbidit_capasService';
+export * from './services/Morbidit_casescenarioattachmentsService';
 export * from './services/Morbidit_casescenariosService';
 export * from './services/Morbidit_clinicalappraisalsService';
 export * from './services/Morbidit_maiscoringsService';

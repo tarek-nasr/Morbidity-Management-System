@@ -11,6 +11,7 @@ import type { Morbidit_additionalremarks } from '../generated/models/Morbidit_ad
 import type { Morbidit_capaaction_pitfallses } from '../generated/models/Morbidit_capaaction_pitfallsesModel';
 import type { Morbidit_capaactionses } from '../generated/models/Morbidit_capaactionsesModel';
 import type { Morbidit_capas } from '../generated/models/Morbidit_capasModel';
+import type { Morbidit_casescenarioattachments } from '../generated/models/Morbidit_casescenarioattachmentsModel';
 import type { Morbidit_casescenarios } from '../generated/models/Morbidit_casescenariosModel';
 import type { Morbidit_clinicalappraisals } from '../generated/models/Morbidit_clinicalappraisalsModel';
 import type { Morbidit_maiscorings } from '../generated/models/Morbidit_maiscoringsModel';
@@ -33,6 +34,7 @@ export const Morbidit_additionalremarksService = dataverseTable<Morbidit_additio
 export const Morbidit_capaaction_pitfallsesService = dataverseTable<Morbidit_capaaction_pitfallses>('morbidit_capaaction_pitfallses');
 export const Morbidit_capaactionsesService = dataverseTable<Morbidit_capaactionses>('morbidit_capaactionses');
 export const Morbidit_capasService = dataverseTable<Morbidit_capas>('morbidit_capas');
+export const Morbidit_casescenarioattachmentsService = dataverseTable<Morbidit_casescenarioattachments>('morbidit_casescenarioattachments');
 export const Morbidit_casescenariosService = dataverseTable<Morbidit_casescenarios>('morbidit_casescenarios');
 export const Morbidit_clinicalappraisalsService = dataverseTable<Morbidit_clinicalappraisals>('morbidit_clinicalappraisals');
 export const Morbidit_maiscoringsService = dataverseTable<Morbidit_maiscorings>('morbidit_maiscorings');
