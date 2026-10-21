@@ -1,7 +1,7 @@
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import type { Morbidit_casescenarioattachments } from '../generated/models/Morbidit_casescenarioattachmentsModel';
 import { MicrosoftDataverseService } from '../generated/services/MicrosoftDataverseService';
-import { DATAVERSE_ORG_URL } from './dataverse';
+import { DATAVERSE_ORG_URL, uploadFileColumn } from './dataverse';
 import { Morbidit_casescenarioattachmentsService } from './tables';
 
 /**
@@ -113,19 +113,7 @@ export async function uploadAttachment(opts: { caseId: string; scenarioId: strin
 
   try {
     const content = await fileToBase64(file);
-    const res = await MicrosoftDataverseService.UpdateEntityFileImageFieldContentWithOrganization(
-      // The SDK already sends Content-Type: application/octet-stream for binary bodies; passing it
-      // here too doubles the header ("application/octet-stream, application/octet-stream") and
-      // Dataverse rejects the upload. Undefined header parameters are skipped.
-      undefined as unknown as string,
-      DATAVERSE_ORG_URL,
-      ENTITY_SET,
-      id,
-      FILE_COLUMN,
-      content,
-      file.name
-    );
-    if (!res.success) fail('upload', res.error);
+    await uploadFileColumn(ENTITY_SET, id, FILE_COLUMN, content, file.name);
   } catch (e) {
     // Don't leave an empty row behind.
     await Morbidit_casescenarioattachmentsService.delete(id).catch(() => undefined);

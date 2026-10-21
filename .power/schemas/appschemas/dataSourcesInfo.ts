@@ -1967,6 +1967,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "morbidit_reportdistributions": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "morbidit_reportdistributionid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "roles": {
     "tableId": "",
     "version": "",

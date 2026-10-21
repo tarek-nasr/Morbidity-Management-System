@@ -402,6 +402,7 @@ a.icon-btn{text-decoration:none;}
 .ch-back svg.icon,.nr-back-btn svg.icon{width:16px;height:16px;}
 .ch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
 .ch-export-btn{flex-shrink:0;}
+.ch-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .ch-id{font:700 18px var(--mono);color:var(--ink);}
 .ch-meta{font-size:13px;color:var(--muted);margin-top:4px;}
 .ch-trigger{font:600 14px var(--font);color:var(--ink);margin-top:4px;}

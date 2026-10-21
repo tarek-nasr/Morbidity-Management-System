@@ -26,6 +26,7 @@ export * as Morbidit_morbiditycasesModel from './models/Morbidit_morbiditycasesM
 export * as Morbidit_morbiditypitfallsesModel from './models/Morbidit_morbiditypitfallsesModel';
 export * as Morbidit_peerreviewsModel from './models/Morbidit_peerreviewsModel';
 export * as Morbidit_physicianfeedbacksModel from './models/Morbidit_physicianfeedbacksModel';
+export * as Morbidit_reportdistributionsModel from './models/Morbidit_reportdistributionsModel';
 export * as RolesModel from './models/RolesModel';
 export * as SystemusersModel from './models/SystemusersModel';
 
@@ -51,5 +52,6 @@ export * from './services/Morbidit_morbiditycasesService';
 export * from './services/Morbidit_morbiditypitfallsesService';
 export * from './services/Morbidit_peerreviewsService';
 export * from './services/Morbidit_physicianfeedbacksService';
+export * from './services/Morbidit_reportdistributionsService';
 export * from './services/RolesService';
 export * from './services/SystemusersService';

@@ -35,7 +35,9 @@ import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
 import ScenarioAttachments from './ScenarioAttachments';
 import { CapaActionModal, ConfirmModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
-import { exportCaseReport } from './pdfExport';
+import { buildCaseReport, exportCaseReport } from './pdfExport';
+import { getUserEmails, queueReport } from '../../lib/reportDistribution';
+import { loadAttachments, type CaseAttachment } from '../../lib/attachments';
 
 /** How often the Overview tab re-fetches the case while it is open and the page is visible. */
 const OVERVIEW_REFRESH_MS = 15000;
@@ -91,6 +93,8 @@ export default function CaseDetails({ caseId, onBack }: Props) {
   const [state, setState] = useState<CaseState | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [exporting, setExporting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
@@ -190,12 +194,50 @@ export default function CaseDetails({ caseId, onBack }: Props) {
     }
   }
 
+  // Fetched at export/send time so the report has the latest SharePoint links from the sync flow.
+  async function loadReportAttachments(): Promise<{ attachments: CaseAttachment[]; attachmentsFailed: boolean }> {
+    const scenarioId = state?.scenario?.morbidit_casescenarioid;
+    if (!scenarioId) return { attachments: [], attachmentsFailed: false };
+    try {
+      return { attachments: await loadAttachments(scenarioId), attachmentsFailed: false };
+    } catch {
+      return { attachments: [], attachmentsFailed: true };
+    }
+  }
+
+  async function handleSend() {
+    setConfirmSend(false);
+    if (!state || sending) return;
+    setSending(true);
+    try {
+      const [{ attachments }, recipients] = await Promise.all([
+        loadReportAttachments(),
+        getUserEmails(state.meetingUsers.map((u) => u._morbidit_user_value).filter((v): v is string => !!v)),
+      ]);
+      const { doc, filename } = buildCaseReport(state, attachments);
+      await queueReport({ caseId, caseName: state.caseRec?.morbidit_name || 'Case', doc, filename, recipients });
+      toast(
+        'Report sent',
+        recipients.length
+          ? `It will be emailed to ${recipients.length} attendee${recipients.length > 1 ? 's' : ''} and posted to the Teams channel shortly.`
+          : 'No attendee emails found — it will be posted to the Teams channel only.',
+        'success'
+      );
+    } catch (e) {
+      toast('Send failed', e instanceof Error ? e.message : String(e), 'alert');
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function handleExport() {
     if (!state || exporting) return;
     setExporting(true);
     try {
-      exportCaseReport(state);
-      toast('Report exported', '', 'success');
+      const { attachments, attachmentsFailed } = await loadReportAttachments();
+      exportCaseReport(state, attachments);
+      if (attachmentsFailed) toast('Report exported without attachments', 'The attachment list could not be loaded.', 'alert');
+      else toast('Report exported', '', 'success');
     } catch (e) {
       toast('Export failed', e instanceof Error ? e.message : String(e), 'alert');
     } finally {
@@ -242,13 +284,26 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         </button>
         <div className="ch-row">
           <span className="ch-id">{c?.morbidit_name || '—'}</span>
-          <button className="btn btn-outline btn-sm ch-export-btn" onClick={handleExport} disabled={exporting}>
-            <Icon name={exporting ? 'spinner' : 'pdf'} spin={exporting} /> {exporting ? 'Generating…' : 'Export Report'}
-          </button>
+          <div className="ch-actions">
+            <button className="btn btn-outline btn-sm ch-export-btn" onClick={() => setConfirmSend(true)} disabled={sending}>
+              <Icon name={sending ? 'spinner' : 'send'} spin={sending} /> {sending ? 'Sending…' : 'Send Report'}
+            </button>
+            <button className="btn btn-outline btn-sm ch-export-btn" onClick={handleExport} disabled={exporting}>
+              <Icon name={exporting ? 'spinner' : 'pdf'} spin={exporting} /> {exporting ? 'Generating…' : 'Export Report'}
+            </button>
+          </div>
         </div>
         <div className="ch-meta">{meta || '—'}</div>
         <div className="ch-trigger">{trig}</div>
       </div>
+      <ConfirmModal
+        open={confirmSend}
+        title="Send report"
+        message={`Email the case report PDF to ${state.meetingUsers.length} invited attendee${state.meetingUsers.length === 1 ? '' : 's'} and post it to the ${p?.ipd_bu || 'hospital'} M&M Teams channel?`}
+        confirmLabel="Send"
+        onConfirm={handleSend}
+        onCancel={() => setConfirmSend(false)}
+      />
 
       <div className="tabs">
         {TABS.map((t) => {

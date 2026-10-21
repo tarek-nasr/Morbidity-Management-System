@@ -159,3 +159,20 @@ export function dataverseTable<T>(entitySet: string): DataverseTable<T> {
     },
   };
 }
+
+/** Uploads base64 content into a File column of a row in the M&M environment. */
+export async function uploadFileColumn(entitySet: string, id: string, column: string, base64: string, fileName: string): Promise<void> {
+  const res = await MicrosoftDataverseService.UpdateEntityFileImageFieldContentWithOrganization(
+    // The SDK already sends Content-Type: application/octet-stream for binary bodies; passing it
+    // here too doubles the header ("application/octet-stream, application/octet-stream") and
+    // Dataverse rejects the upload. Undefined header parameters are skipped.
+    undefined as unknown as string,
+    DATAVERSE_ORG_URL,
+    entitySet,
+    id,
+    column,
+    base64,
+    fileName
+  );
+  if (!res.success) fail('file upload', entitySet, res.error);
+}

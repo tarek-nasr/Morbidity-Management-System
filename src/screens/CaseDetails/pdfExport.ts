@@ -4,8 +4,16 @@ import { CAPA_STATUS, CAPA_TYPE, CAUSALITY_OP, DECISION_OUTCOME, DOCTOR_CATEGORY
 import { fmtDateTime, isoDate } from '../../lib/format';
 import { computeMAI, pitfallLabel } from '../../lib/maiEngine';
 import type { CaseState } from './types';
+import type { CaseAttachment } from '../../lib/attachments';
 
-export function exportCaseReport(state: CaseState): void {
+/** Downloads the case report PDF. */
+export function exportCaseReport(state: CaseState, attachments: CaseAttachment[] = []): void {
+  const { doc, filename } = buildCaseReport(state, attachments);
+  doc.save(filename);
+}
+
+/** Builds the case report PDF (shared by Export Report and Send Report). */
+export function buildCaseReport(state: CaseState, attachments: CaseAttachment[] = []): { doc: jsPDF; filename: string } {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -139,6 +147,41 @@ export function exportCaseReport(state: CaseState): void {
   kv('Admission Timeline (Chronological)', sc.morbidit_admissiontimelinechronological);
   kv('Clinical Decision Points', sc.morbidit_clinicaldecisionpoints);
   kv('Summary Narrative', sc.morbidit_summarynarrative);
+  if (attachments.length) {
+    checkPage(40);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(30, 25, 20);
+    doc.text(`Attachments (${attachments.length})`, margin, y);
+    y += 8;
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      head: [['#', 'File', 'Uploaded', 'SharePoint Link']],
+      body: attachments.map((a, i) => [
+        i + 1,
+        a.morbidit_attachment_name || a.morbidit_name,
+        [fmtDateTime(a.createdon), a.createdbyname].filter(Boolean).join('\n'),
+        a.morbidit_sharepointurl || 'Not yet synced to SharePoint',
+      ]),
+      styles: { fontSize: 8.5, cellPadding: 4, overflow: 'linebreak' },
+      headStyles: { fillColor: [165, 132, 91], textColor: 255 },
+      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 130 }, 2: { cellWidth: 95 } },
+      theme: 'grid',
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 3 && attachments[data.row.index]?.morbidit_sharepointurl) {
+          data.cell.styles.textColor = [18, 110, 92];
+        }
+      },
+      // Make the whole link cell clickable in the PDF.
+      didDrawCell: (data) => {
+        const url = data.section === 'body' && data.column.index === 3 ? attachments[data.row.index]?.morbidit_sharepointurl : undefined;
+        if (url) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url });
+      },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    y = (doc as any).lastAutoTable.finalY + 16;
+  }
 
   if (!state.peers.length) {
     sectionHeader('Peer Review');
@@ -252,5 +295,5 @@ export function exportCaseReport(state: CaseState): void {
   }
 
   const filename = (c.morbidit_name || 'Case').replace(/[\\/:*?"<>|]/g, '_') + '_Report.pdf';
-  doc.save(filename);
+  return { doc, filename };
 }
