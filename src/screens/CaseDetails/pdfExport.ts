@@ -233,7 +233,7 @@ export function buildCaseReport(state: CaseState, attachments: CaseAttachment[] 
   subTable(
     'Physician Feedback',
     ['Physician Name', 'Specialty', 'Feedback'],
-    (state.physicianFeedback || []).map((r) => [r.morbidit_physicianname || '—', r.morbidit_specialty || '—', r.morbidit_treatingphysicianfeedback || '—'])
+    (state.physicianFeedback || []).map((r) => [r.morbidit_physicianname || '—', r.morbidit_specialtyname || '—', r.morbidit_treatingphysicianfeedback || '—'])
   );
   subTable(
     'Additional Remarks',

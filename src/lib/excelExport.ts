@@ -117,7 +117,7 @@ export async function exportCasesToExcel(cases: (Morbidit_morbiditycases & { pat
 
     const pfbList = b?.physicianFeedback || [];
     const physicianFeedbackSummary = pfbList
-      .map((r, i) => `${i + 1}) ${r.morbidit_physicianname || ''} (${r.morbidit_specialty || ''}): ${r.morbidit_treatingphysicianfeedback || ''}`)
+      .map((r, i) => `${i + 1}) ${r.morbidit_physicianname || ''} (${r.morbidit_specialtyname || ''}): ${r.morbidit_treatingphysicianfeedback || ''}`)
       .join(' | ');
 
     const arList = b?.additionalRemarks || [];

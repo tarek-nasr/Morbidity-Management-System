@@ -374,7 +374,8 @@ export function CapaActionModal({
 export interface PhysicianFeedbackPayload {
   id?: string;
   physicianName: string;
-  specialty: string;
+  specialtyId: string;
+  specialtyName: string;
   feedback: string;
 }
 
@@ -390,29 +391,43 @@ export function PhysicianFeedbackModal({
   onSave: (p: PhysicianFeedbackPayload) => Promise<void>;
 }) {
   const [physicianName, setPhysicianName] = useState('');
-  const [specialty, setSpecialty] = useState('');
+  const [specialtyId, setSpecialtyId] = useState('');
+  const [specialtyIds, setSpecialtyIds] = useState<string[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
   const checkRequired = useRequiredCheck();
 
+  // Specialties tagged "Default" only (see loadSpecialties).
+  useEffect(() => {
+    loadSpecialties()
+      .then((rows) => {
+        setSpecialtyIds(rows.map((r) => r.id));
+        setNames((cur) => ({ ...cur, ...Object.fromEntries(rows.map((r) => [r.id, r.name])) }));
+      })
+      .catch(() => setSpecialtyIds([]));
+  }, []);
+
   useEffect(() => {
     if (open) {
       setPhysicianName(initial?.physicianName || '');
-      setSpecialty(initial?.specialty || '');
+      setSpecialtyId(initial?.specialtyId || '');
       setFeedback(initial?.feedback || '');
+      // A saved specialty that is now inactive or untagged isn't in the option list, so keep its name.
+      if (initial?.specialtyId) setNames((cur) => ({ [initial.specialtyId]: initial.specialtyName, ...cur }));
     }
   }, [open, initial]);
 
   async function save() {
     const missing: string[] = [];
     if (!physicianName.trim()) missing.push('Physician Name');
-    if (!specialty.trim()) missing.push('Specialty');
+    if (!specialtyId) missing.push('Specialty');
     if (!feedback.trim()) missing.push('Treating Physician Feedback');
     if (!checkRequired(missing)) return;
-    if (physicianName.length > 850 || specialty.length > 2000 || feedback.length > 2000) return;
+    if (physicianName.length > 850 || feedback.length > 2000) return;
     setSaving(true);
     try {
-      await onSave({ id: initial?.id, physicianName: physicianName.trim(), specialty: specialty.trim(), feedback: feedback.trim() });
+      await onSave({ id: initial?.id, physicianName: physicianName.trim(), specialtyId, specialtyName: names[specialtyId] || '', feedback: feedback.trim() });
     } finally {
       setSaving(false);
     }
@@ -426,7 +441,15 @@ export function PhysicianFeedbackModal({
       </div>
       <div className="field">
         <label className="field-lbl">Specialty *</label>
-        <textarea className="field-input" rows={2} maxLength={2000} value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
+        <MultiSelect
+          single
+          searchable
+          placeholder="Select specialty…"
+          options={specialtyIds}
+          labels={names}
+          selected={specialtyId ? [specialtyId] : []}
+          onChange={(v) => setSpecialtyId(v[0] || '')}
+        />
       </div>
       <div className="field">
         <label className="field-lbl">Treating Physician Feedback *</label>

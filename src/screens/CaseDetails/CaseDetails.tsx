@@ -1406,7 +1406,8 @@ interface PfbRow {
   localId: string;
   id?: string;
   physicianName: string;
-  specialty: string;
+  specialtyId: string;
+  specialtyName: string;
   feedback: string;
   dirty: boolean;
 }
@@ -1424,7 +1425,8 @@ function toPfbRow(r: CaseState['physicianFeedback'][number]): PfbRow {
     localId: r.morbidit_physicianfeedbackid,
     id: r.morbidit_physicianfeedbackid,
     physicianName: r.morbidit_physicianname || '',
-    specialty: r.morbidit_specialty || '',
+    specialtyId: r._morbidit_specialty_value || '',
+    specialtyName: r.morbidit_specialtyname || '',
     feedback: r.morbidit_treatingphysicianfeedback || '',
     dirty: false,
   };
@@ -1497,10 +1499,10 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
       const key = payload.id;
       if (key && items.some((it) => (it.id ?? it.localId) === key)) {
         return items.map((it) =>
-          (it.id ?? it.localId) === key ? { ...it, physicianName: payload.physicianName, specialty: payload.specialty, feedback: payload.feedback, dirty: true } : it
+          (it.id ?? it.localId) === key ? { ...it, physicianName: payload.physicianName, specialtyId: payload.specialtyId, specialtyName: payload.specialtyName, feedback: payload.feedback, dirty: true } : it
         );
       }
-      return [...items, { localId: nextLocalId(), physicianName: payload.physicianName, specialty: payload.specialty, feedback: payload.feedback, dirty: true }];
+      return [...items, { localId: nextLocalId(), physicianName: payload.physicianName, specialtyId: payload.specialtyId, specialtyName: payload.specialtyName, feedback: payload.feedback, dirty: true }];
     });
     setPfbModalOpen(false);
     setDirty(true);
@@ -1533,7 +1535,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   async function save() {
     const missing: string[] = [];
     if (!lit.trim()) missing.push('Literature Review of Published Evidence');
-    const pfbMissing = pfbItems.some((r) => !r.physicianName.trim() || !r.specialty.trim() || !r.feedback.trim());
+    const pfbMissing = pfbItems.some((r) => !r.physicianName.trim() || !r.specialtyId || !r.feedback.trim());
     if (pfbMissing) missing.push('Physician Feedback: all fields on every row');
     const arMissing = arItems.some((r) => !r.userId || !r.feedback.trim());
     if (arMissing) missing.push('Additional Remark: user and feedback on every row');
@@ -1561,13 +1563,24 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
           if (original) finalPfb.push(original);
           continue;
         }
-        const data = { morbidit_physicianname: row.physicianName, morbidit_specialty: row.specialty, morbidit_treatingphysicianfeedback: row.feedback };
+        const data = {
+          morbidit_physicianname: row.physicianName,
+          'morbidit_Specialty@odata.bind': `/crd04_specialtieses(${row.specialtyId})`,
+          morbidit_treatingphysicianfeedback: row.feedback,
+        };
+        // Local copy in the shape a reload returns (lookup id + formatted name).
+        const local = {
+          morbidit_physicianname: row.physicianName,
+          _morbidit_specialty_value: row.specialtyId,
+          morbidit_specialtyname: row.specialtyName,
+          morbidit_treatingphysicianfeedback: row.feedback,
+        };
         if (row.id) {
           await Morbidit_physicianfeedbacksService.update(row.id, data as never);
-          finalPfb.push({ ...data, morbidit_physicianfeedbackid: row.id } as CaseState['physicianFeedback'][number]);
+          finalPfb.push({ ...local, morbidit_physicianfeedbackid: row.id } as CaseState['physicianFeedback'][number]);
         } else {
           const res = await Morbidit_physicianfeedbacksService.create({ 'morbidit_ClinicalAppraisal@odata.bind': `/morbidit_clinicalappraisals(${appraisalId})`, statecode: 0, ...data } as never);
-          finalPfb.push({ ...data, morbidit_physicianfeedbackid: res.data?.morbidit_physicianfeedbackid || '' } as CaseState['physicianFeedback'][number]);
+          finalPfb.push({ ...local, morbidit_physicianfeedbackid: res.data?.morbidit_physicianfeedbackid || '' } as CaseState['physicianFeedback'][number]);
         }
       }
       for (const id of pfbDeletedIds) {
@@ -1719,13 +1732,13 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
                     {r.physicianName || '—'}
                     {r.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
                   </td>
-                  <td>{r.specialty || '—'}</td>
+                  <td>{r.specialtyName || '—'}</td>
                   <td>{r.feedback || '—'}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <button
                       className="icon-btn"
                       onClick={() => {
-                        setPfbEditing({ id: r.id ?? r.localId, physicianName: r.physicianName, specialty: r.specialty, feedback: r.feedback });
+                        setPfbEditing({ id: r.id ?? r.localId, physicianName: r.physicianName, specialtyId: r.specialtyId, specialtyName: r.specialtyName, feedback: r.feedback });
                         setPfbModalOpen(true);
                       }}
                     >

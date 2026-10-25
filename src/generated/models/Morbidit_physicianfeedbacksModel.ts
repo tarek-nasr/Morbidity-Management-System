@@ -18,7 +18,7 @@ export interface Morbidit_physicianfeedbacksBase {
   "morbidit_ClinicalAppraisal@odata.bind"?: string;
   morbidit_physicianfeedbackid: string;
   morbidit_physicianname: string;
-  morbidit_specialty?: string;
+  "morbidit_Specialty@odata.bind"?: string;
   morbidit_treatingphysicianfeedback?: string;
   overriddencreatedon?: string;
   statecode: Morbidit_physicianfeedbacksstatecode;
@@ -39,6 +39,7 @@ export interface Morbidit_physicianfeedbacks extends Morbidit_physicianfeedbacks
   modifiedonbehalfbyname?: string;
   modifiedonbehalfbyyominame: string;
   morbidit_clinicalappraisalname?: string;
+  morbidit_specialtyname?: string;
   ownerid: string;
   owneridname: string;
   owneridtype: string;
@@ -57,6 +58,8 @@ export interface Morbidit_physicianfeedbacks extends Morbidit_physicianfeedbacks
   _modifiedonbehalfby_value?: string;
   morbidit_clinicalappraisal?: object;
   _morbidit_clinicalappraisal_value?: string;
+  morbidit_specialty?: object;
+  _morbidit_specialty_value?: string;
   owningbusinessunit?: object;
   _owningbusinessunit_value?: string;
   owningteam?: object;
