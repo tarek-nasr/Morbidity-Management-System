@@ -112,6 +112,8 @@ svg.icon.icon-spin{animation:spin 1.4s linear infinite;}
 .btn-danger:active:not(:disabled){transform:none;}
 .btn-outline{background:var(--solid);color:#185C4E;border-color:#CBDCD7;}
 .btn-outline:hover:not(:disabled){background:#EFF8F4;border-color:#9FC8BC;}
+.btn-outline.btn-discard{color:var(--ds-tag-danger);border-color:#FCA5A5;}
+.btn-outline.btn-discard:hover:not(:disabled){background:var(--ds-tag-danger-bg);border-color:#F87171;}
 .dark-mode .btn-outline{background:#202126;border-color:#383B40;color:#CBD4D1;}
 .btn-ghost{background:transparent;color:#536760;}
 .btn-ghost:hover:not(:disabled){background:#F1F5F3;}

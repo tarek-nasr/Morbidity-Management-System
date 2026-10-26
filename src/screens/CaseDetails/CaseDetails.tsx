@@ -35,7 +35,7 @@ import MultiUserPicker from '../../components/MultiUserPicker';
 import Icon, { type IconName } from '../../components/Icon';
 import MaiTab from './MaiTab';
 import ScenarioAttachments from './ScenarioAttachments';
-import { CapaActionModal, ConfirmModal, DelayReasonModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
+import { CapaActionModal, ConfirmModal, DelayReasonModal, UnsavedChangesModal, PhysicianFeedbackModal, AdditionalRemarkModal, type CapaActionPayload, type PhysicianFeedbackPayload, type AdditionalRemarkPayload } from './modals';
 import { buildCaseReport, exportCaseReport } from './pdfExport';
 import { getUserEmails, queueReport } from '../../lib/reportDistribution';
 import { loadAttachments, type CaseAttachment } from '../../lib/attachments';
@@ -89,6 +89,29 @@ function SaveBar({ dirty, saving, feedback, error, onSave }: { dirty: boolean; s
   );
 }
 
+/** Lets the open tab tell CaseDetails it has unsaved changes and how to save them, so leaving the tab can ask first. */
+interface LeaveGuard {
+  setDirty: (dirty: boolean) => void;
+  setSave: (save: (() => Promise<boolean>) | null) => void;
+}
+
+/** Registers a tab's unsaved state and save function with CaseDetails while the tab is open. */
+function useLeaveGuard(guard: LeaveGuard, dirty: boolean, save: () => Promise<boolean>) {
+  useEffect(() => {
+    guard.setDirty(dirty);
+  }, [guard, dirty]);
+  useEffect(() => {
+    guard.setSave(save);
+  });
+  useEffect(
+    () => () => {
+      guard.setDirty(false);
+      guard.setSave(null);
+    },
+    [guard]
+  );
+}
+
 export default function CaseDetails({ caseId, onBack }: Props) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -100,6 +123,46 @@ export default function CaseDetails({ caseId, onBack }: Props) {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
+
+  // Unsaved edits on the open tab: switching tab or going back to the registry asks to save them first.
+  const [tabDirty, setTabDirty] = useState(false);
+  const tabSave = useRef<(() => Promise<boolean>) | null>(null);
+  const leaveGuard = useMemo<LeaveGuard>(
+    () => ({
+      setDirty: setTabDirty,
+      setSave: (save) => {
+        tabSave.current = save;
+      },
+    }),
+    []
+  );
+  const [pendingLeave, setPendingLeave] = useState<{ go: () => void } | null>(null);
+  const [leaveSaving, setLeaveSaving] = useState(false);
+
+  function leaveTab(go: () => void) {
+    if (tabDirty) setPendingLeave({ go });
+    else go();
+  }
+
+  async function saveAndLeave() {
+    if (!pendingLeave) return;
+    setLeaveSaving(true);
+    const saved = (await tabSave.current?.()) ?? true;
+    setLeaveSaving(false);
+    setPendingLeave(null);
+    // A failed save (missing fields or an error) keeps the user on the tab, where the problem is shown.
+    if (saved) {
+      setTabDirty(false);
+      pendingLeave.go();
+    }
+  }
+
+  function discardAndLeave() {
+    if (!pendingLeave) return;
+    setTabDirty(false);
+    setPendingLeave(null);
+    pendingLeave.go();
+  }
 
   async function load() {
     setLoading(true);
@@ -280,7 +343,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
   return (
     <div className="wrap">
       <div className="case-head">
-        <button className="ch-back" onClick={onBack}>
+        <button className="ch-back" onClick={() => leaveTab(onBack)}>
           <Icon name="arrowLeft" />{' '}
           Case Registry
         </button>
@@ -315,7 +378,7 @@ export default function CaseDetails({ caseId, onBack }: Props) {
             <button
               key={t.id}
               className={'tab' + (t.id === activeTab ? ' active' : '') + (locked ? ' locked' : '')}
-              onClick={() => (locked ? undefined : setActiveTab(t.id))}
+              onClick={() => (locked || t.id === activeTab ? undefined : leaveTab(() => setActiveTab(t.id)))}
               title={locked ? 'Locked: enter the delay reason to continue' : undefined}
             >
               {locked ? (
@@ -333,12 +396,21 @@ export default function CaseDetails({ caseId, onBack }: Props) {
       </div>
 
       <DelayReasonModal open={overdue} onLeave={onBack} onSave={saveDelayReason} />
+      <UnsavedChangesModal
+        open={!!pendingLeave}
+        tabLabel={TABS.find((t) => t.id === activeTab)?.label || 'this tab'}
+        saving={leaveSaving}
+        onSave={saveAndLeave}
+        onDiscard={discardAndLeave}
+        onStay={() => setPendingLeave(null)}
+      />
 
       {activeTab === 'overview' && (
         <OverviewPanel state={state} status={statusInfo?.status ?? null} lastUpdated={lastUpdated} refreshing={refreshing} onRefresh={() => refresh(true)} />
       )}
       {activeTab === 'meeting' && (
         <MeetingPanel
+          guard={leaveGuard}
           caseId={caseId}
           attendee={state.attendee}
           specialtyLinks={state.meetingSpecialties}
@@ -351,10 +423,11 @@ export default function CaseDetails({ caseId, onBack }: Props) {
         />
       )}
       {activeTab === 'scenario' && (
-        <ScenarioPanel caseId={caseId} scenario={state.scenario} patient={state.patient} onSaved={(sc) => setState((s) => (s ? { ...s, scenario: sc } : s))} />
+        <ScenarioPanel guard={leaveGuard} caseId={caseId} scenario={state.scenario} patient={state.patient} onSaved={(sc) => setState((s) => (s ? { ...s, scenario: sc } : s))} />
       )}
       {activeTab === 'peer' && (
         <PeerPanel
+          guard={leaveGuard}
           caseId={caseId}
           peers={state.peers}
           meetingSpecialties={state.meetingSpecialties}
@@ -372,11 +445,11 @@ export default function CaseDetails({ caseId, onBack }: Props) {
           }
         />
       )}
-      {activeTab === 'appraisal' && <AppraisalPanel state={state} setState={setState} />}
+      {activeTab === 'appraisal' && <AppraisalPanel guard={leaveGuard} state={state} setState={setState} />}
       {activeTab === 'mai' && (
         <MaiTab caseId={caseId} mai={state.mai} pitfalls={state.pitfalls} onSaved={(mai, pitfalls) => setState((s) => (s ? { ...s, mai, pitfalls } : s))} />
       )}
-      {activeTab === 'capa' && <CapaPanel state={state} setState={setState} />}
+      {activeTab === 'capa' && <CapaPanel guard={leaveGuard} state={state} setState={setState} />}
     </div>
   );
 }
@@ -453,6 +526,7 @@ function OverviewPanel({
 
 // ============================ MEETING ============================
 function MeetingPanel({
+  guard,
   caseId,
   attendee,
   specialtyLinks,
@@ -461,6 +535,7 @@ function MeetingPanel({
   peers,
   onSaved,
 }: {
+  guard: LeaveGuard;
   caseId: string;
   attendee: Morbidit_morbidityattendees | null;
   specialtyLinks: Morbidit_morbidityattendee_specialtieses[];
@@ -536,6 +611,7 @@ function MeetingPanel({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
   const marks = useRequiredMarks();
+  useLeaveGuard(guard, dirty, save);
 
   useEffect(() => {
     setNote(attendee?.morbidit_schedullingnote || '');
@@ -549,13 +625,13 @@ function MeetingPanel({
     setError(false);
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const missing: string[] = [];
     if (!schedule) missing.push('Schedule Meeting (Date & Time)');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       marks.flag();
-      return;
+      return false;
     }
     const reviewedRemoved = specialtyLinks
       .map((r) => r._morbidit_specialties_value)
@@ -565,7 +641,7 @@ function MeetingPanel({
       toast('Specialty has a peer review', `Can't remove ${names}: a peer review already exists for it.`, 'alert');
       setFeedback(`Can't remove specialties with a peer review: ${names}`);
       setError(true);
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -664,10 +740,12 @@ function MeetingPanel({
       setFeedback('Saved');
       setError(false);
       toast('Saved', 'Changes saved successfully.', 'success');
+      return true;
     } catch (e) {
       setError(true);
       setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -835,7 +913,7 @@ function CharCount({ value, max }: { value: string; max: number }) {
   );
 }
 
-function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string; scenario: Morbidit_casescenarios | null; patient: CaseState['patient']; onSaved: (s: Morbidit_casescenarios) => void }) {
+function ScenarioPanel({ guard, caseId, scenario, patient, onSaved }: { guard: LeaveGuard; caseId: string; scenario: Morbidit_casescenarios | null; patient: CaseState['patient']; onSaved: (s: Morbidit_casescenarios) => void }) {
   const { toast } = useToast();
   const [timeline, setTimeline] = useState(scenario?.morbidit_admissiontimelinechronological || '');
   const [decisions, setDecisions] = useState(scenario?.morbidit_clinicaldecisionpoints || '');
@@ -845,6 +923,7 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
   const marks = useRequiredMarks();
+  useLeaveGuard(guard, dirty, save);
 
   useEffect(() => {
     setTimeline(scenario?.morbidit_admissiontimelinechronological || '');
@@ -853,13 +932,13 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
     setDirty(false);
   }, [scenario]);
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const missing: string[] = [];
     if (!timeline.trim()) missing.push('Admission Timeline (Chronological)');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       marks.flag();
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -883,10 +962,12 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
       setFeedback('Saved');
       setError(false);
       toast('Saved', 'Changes saved successfully.', 'success');
+      return true;
     } catch (e) {
       setError(true);
       setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -962,11 +1043,13 @@ const LEGACY_KEY_PREFIX = 'legacy:';
  * are listed separately so they stay editable.
  */
 function PeerPanel({
+  guard,
   caseId,
   peers,
   meetingSpecialties,
   onSaved,
 }: {
+  guard: LeaveGuard;
   caseId: string;
   peers: PeerReview[];
   meetingSpecialties: Morbidit_morbidityattendee_specialtieses[];
@@ -1049,6 +1132,7 @@ function PeerPanel({
       </div>
       <PeerReviewForm
         key={selected.key}
+        guard={guard}
         caseId={caseId}
         specialtyId={selected.specialtyId}
         specialtyName={selected.specialtyId ? selected.label : ''}
@@ -1072,6 +1156,7 @@ function PeerPanel({
 }
 
 function PeerReviewForm({
+  guard,
   caseId,
   specialtyId,
   specialtyName,
@@ -1079,6 +1164,7 @@ function PeerReviewForm({
   onDirtyChange,
   onSaved,
 }: {
+  guard: LeaveGuard;
   caseId: string;
   /** Specialty this review belongs to; null for an earlier review saved without one. */
   specialtyId: string | null;
@@ -1122,6 +1208,7 @@ function PeerReviewForm({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
   const marks = useRequiredMarks();
+  useLeaveGuard(guard, dirty, save);
 
   function setDirty(v: boolean) {
     setDirtyState(v);
@@ -1137,7 +1224,7 @@ function PeerReviewForm({
     };
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const missing: string[] = [];
     if (firstCat === '415920001') {
       if (!firstText.trim()) missing.push('First Peer Reviewer');
@@ -1162,7 +1249,7 @@ function PeerReviewForm({
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       marks.flag();
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -1225,10 +1312,12 @@ function PeerReviewForm({
       setFeedback('Saved');
       setError(false);
       toast('Saved', 'Changes saved successfully.', 'success');
+      return true;
     } catch (e) {
       setError(true);
       setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1460,7 +1549,7 @@ function nextLocalId(): string {
   return `local-${Date.now()}-${localRowSeq}`;
 }
 
-function AppraisalPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
+function AppraisalPanel({ guard, state, setState }: { guard: LeaveGuard; state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
   const { toast } = useToast();
   const ap = state.appraisal;
   const [lit, setLit] = useState(ap?.morbidit_literaturereviewofpublishedevidence || '');
@@ -1471,6 +1560,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
   const marks = useRequiredMarks();
+  useLeaveGuard(guard, dirty, save);
 
   // Physician Feedback / Additional Remark rows are staged locally and only written to
   // Dataverse when "Save Changes" is clicked — matching the rest of this tab instead of
@@ -1545,7 +1635,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     setDirty(true);
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const missing: string[] = [];
     if (!lit.trim()) missing.push('Literature Review of Published Evidence');
     const pfbMissing = pfbItems.some(pfbRowIncomplete);
@@ -1555,7 +1645,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
       marks.flag();
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -1639,10 +1729,12 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
       setFeedback('Saved');
       setError(false);
       toast('Saved', 'Changes saved successfully.', 'success');
+      return true;
     } catch (e) {
       setError(true);
       setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1902,7 +1994,7 @@ function toCapaRow(a: CaseState['capaActions'][number], pitfallIds: Set<string>)
   };
 }
 
-function CapaPanel({ state, setState }: { state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
+function CapaPanel({ guard, state, setState }: { guard: LeaveGuard; state: CaseState; setState: React.Dispatch<React.SetStateAction<CaseState | null>> }) {
   const { toast } = useToast();
   const cp = state.capa;
   const [decisions, setDecisions] = useState(cp?.morbidit_committeedecisionsagreedactions || '');
@@ -1911,6 +2003,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
   const marks = useRequiredMarks();
+  useLeaveGuard(guard, dirty, save);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<CapaActionPayload> | null>(null);
   const [pendingRemove, setPendingRemove] = useState<CapaRow | null>(null);
@@ -2019,12 +2112,12 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
     return [...kept, ...created];
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const capaMissing = capaItems.some(capaRowIncomplete);
     if (capaMissing) {
       toast('Required fields missing', 'Please complete: CAPA Actions — action, owner, manager, and deadline on every row.', 'alert');
       marks.flag();
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -2082,10 +2175,12 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
       setFeedback('Saved');
       setError(false);
       toast('Saved', 'Changes saved successfully.', 'success');
+      return true;
     } catch (e) {
       setError(true);
       setFeedback('Error: ' + (e instanceof Error ? e.message : String(e)));
       toast('Save failed', e instanceof Error ? e.message : String(e), 'alert');
+      return false;
     } finally {
       setSaving(false);
     }

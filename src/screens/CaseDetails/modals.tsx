@@ -608,6 +608,43 @@ export function DelayReasonModal({ open, onLeave, onSave }: { open: boolean; onL
   );
 }
 
+/** Asks before leaving a tab that has unsaved changes: save them, discard them, or stay on the tab. */
+export function UnsavedChangesModal({
+  open,
+  tabLabel,
+  saving,
+  onSave,
+  onDiscard,
+  onStay,
+}: {
+  open: boolean;
+  tabLabel: string;
+  saving: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onStay: () => void;
+}) {
+  return (
+    <Modal open={open} title="Unsaved changes" onClose={saving ? undefined : onStay}>
+      <div className="delay-callout">
+        <Icon name="alertTriangle" />
+        <span>You have unsaved changes on {tabLabel}. Do you want to save them before leaving?</span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onStay} disabled={saving}>
+          Stay
+        </button>
+        <button className="btn btn-outline btn-sm btn-discard" style={{ flex: 1 }} onClick={onDiscard} disabled={saving}>
+          Discard
+        </button>
+        <button className="btn btn-primary" style={{ flex: 2 }} onClick={onSave} disabled={saving}>
+          <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Changes'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** In-app replacement for window.confirm, styled like the other Case Details dialogs. */
 export function ConfirmModal({
   open,
