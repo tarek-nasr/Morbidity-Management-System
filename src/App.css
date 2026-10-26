@@ -36,7 +36,7 @@ button,input,select,textarea{font-family:inherit;}
 /* ---------- Icons (Iconsax Linear) ---------- */
 svg.icon{width:20px;height:20px;flex-shrink:0;display:inline-block;vertical-align:middle;}
 svg.icon.icon-inline{width:17px;height:17px;color:var(--primary);margin-inline-end:8px;vertical-align:-3px;}
-svg.icon.icon-spin{animation:spin .9s linear infinite;}
+svg.icon.icon-spin{animation:spin 1.4s linear infinite;}
 .ov-fa-icon{font-size:14px;color:var(--muted);margin-inline-end:4px;width:16px;text-align:center;}
 
 /* ---------- Header ---------- */
@@ -107,6 +107,9 @@ svg.icon.icon-spin{animation:spin .9s linear infinite;}
 .btn-primary:active:not(:disabled),.btn-success:active:not(:disabled){background:var(--ds-color-primary-active);transform:none;}
 .dark-mode .btn-primary,.dark-mode .btn-success{background:#2FB58F;color:#061E19;}
 .dark-mode .btn-primary:hover:not(:disabled),.dark-mode .btn-success:hover:not(:disabled){background:#45C39F;}
+.btn-danger{background:var(--ds-color-danger-600);color:#fff;box-shadow:var(--ds-shadow-button);}
+.btn-danger:hover:not(:disabled){background:var(--ds-color-danger-700);transform:translateY(-1px);}
+.btn-danger:active:not(:disabled){transform:none;}
 .btn-outline{background:var(--solid);color:#185C4E;border-color:#CBDCD7;}
 .btn-outline:hover:not(:disabled){background:#EFF8F4;border-color:#9FC8BC;}
 .dark-mode .btn-outline{background:#202126;border-color:#383B40;color:#CBD4D1;}
@@ -148,6 +151,11 @@ textarea.field-input{min-height:74px;}
 .field-input:focus,.field-input:focus-visible{border-color:var(--primary);outline:none;}
 .field-input:disabled{background:var(--ds-field-disabled-bg);color:var(--ds-field-disabled-text);border-color:var(--ds-field-disabled-border);cursor:not-allowed;}
 .field-input[aria-invalid="true"]{border-color:#DC2626;}
+/* Required field left empty after a save attempt (useRequiredMarks): red label and border, plus a "Required" note. */
+.field.invalid .field-lbl,.us-wrap.invalid .us-label,.check-card.invalid .check-q{color:#DC2626;}
+.field.invalid .field-input,.us-wrap.invalid .us-input,.check-card.invalid{border-color:#DC2626;}
+.field.invalid::after,.us-wrap.invalid::after,.check-card.invalid::after{content:'Required';display:block;margin-top:6px;font:500 12px var(--font);color:#DC2626;}
+.sub-table tbody tr.invalid td{background:#FEF2F2;}
 .select-wrap{position:relative;}
 .select-wrap select{appearance:none;-webkit-appearance:none;padding-inline-end:38px;cursor:pointer;}
 .sel-arrow{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);color:var(--ds-field-label);font-size:10px;pointer-events:none;}
@@ -294,13 +302,14 @@ textarea.field-input{min-height:74px;}
 .empty-title{font:600 14px var(--font);color:var(--ink);margin-bottom:4px;}
 .empty-sub{font-size:13px;color:var(--muted);max-width:320px;line-height:1.5;margin-bottom:12px;}
 .loading-full{display:flex;align-items:center;justify-content:center;height:60vh;flex-direction:column;gap:12px;color:var(--muted);font-size:14px;}
-.spinner{width:32px;height:32px;border:3px solid var(--primary-line);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;}
+.spinner{width:32px;height:32px;border:3px solid var(--primary-line);border-top-color:var(--primary);border-radius:50%;animation:spin 1.4s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- Banners ---------- */
 .lock-banner,.delay-callout{display:flex;align-items:flex-start;gap:10px;background:var(--ds-color-status-high-bg);color:var(--ds-color-status-high);border-radius:var(--ds-radius-md);padding:11px 14px;margin-bottom:16px;font:600 13px/1.5 var(--font);}
 .lock-banner svg.icon,.delay-callout svg.icon{width:20px;height:20px;flex-shrink:0;}
 .delay-callout{font-size:14px;}
+.delay-callout.danger{background:var(--ds-tag-danger-bg);color:var(--ds-tag-danger);}
 
 /* ---------- Chips ---------- */
 .meet-chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px;}
@@ -520,4 +529,9 @@ svg.icon.nr-card-icon{width:34px;height:34px;padding:8px;border-radius:11px;back
   .modal-overlay{align-items:flex-end;padding:0;}
   .modal-box{max-width:none;max-height:92vh;border-radius:var(--ds-radius-lg) var(--ds-radius-lg) 0 0;}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Reduced motion: entrance animations finish instantly and run once (an infinite loop at .01ms would make spinners flicker).
+   Loading spinners still turn, slowly, since they are the only sign that something is happening. */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .spinner,svg.icon.icon-spin{animation:spin 2s linear infinite!important}
+}

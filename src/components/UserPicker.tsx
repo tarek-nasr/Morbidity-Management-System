@@ -9,9 +9,10 @@ interface UserPickerProps {
   valueName?: string; // display name for the currently selected id (from loaded record)
   onChange: (id: string, name: string) => void;
   placeholder?: string;
+  invalid?: boolean; // shows the red "Required" mark
 }
 
-export default function UserPicker({ label, required, value, valueName, onChange, placeholder }: UserPickerProps) {
+export default function UserPicker({ label, required, value, valueName, onChange, placeholder, invalid }: UserPickerProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserLite[]>([]);
   const [open, setOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function UserPicker({ label, required, value, valueName, onChange
   const hasSelection = !!value && !!selectedName;
 
   return (
-    <div className="us-wrap" ref={rootRef}>
+    <div className={'us-wrap' + (invalid ? ' invalid' : '')} ref={rootRef}>
       <label className="us-label">
         {label} {required ? <span className="nr-required">*</span> : null}
       </label>

@@ -5,7 +5,7 @@ import type { Morbidit_morbiditypitfallses } from '../../generated/models/Morbid
 import { computeMAI, type PitfallLike } from '../../lib/maiEngine';
 import { SEVERITY_META, PILLAR4, PHYS_LABELS, PRIOR_LABELS, COMO_LABELS, ERRORTYPE } from '../../lib/optionSets';
 import { useToast } from '../../lib/useToast';
-import { PitfallModal, type PitfallPayload } from './modals';
+import { ConfirmModal, PitfallModal, type PitfallPayload } from './modals';
 import Icon from '../../components/Icon';
 
 interface Props {
@@ -31,6 +31,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<PitfallPayload | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; description: string } | null>(null);
 
   useEffect(() => {
     setLocal(mai);
@@ -136,7 +137,6 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
   }
 
   async function deletePitfall(id: string) {
-    if (!confirm('Delete this pitfall?')) return;
     try {
       await Morbidit_morbiditypitfallsesService.delete(id);
       const next = localPitfalls.filter((p) => p.morbidit_morbiditypitfallsid !== id);
@@ -265,7 +265,7 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
                       <button className="icon-btn" onClick={() => openEdit(p)}>
                         <Icon name="edit" />
                       </button>{' '}
-                      <button className="icon-btn del" onClick={() => deletePitfall(p.morbidit_morbiditypitfallsid)}>
+                      <button className="icon-btn del" title="Delete" onClick={() => setPendingDelete({ id: p.morbidit_morbiditypitfallsid, description: p.morbidit_description || '' })}>
                         <Icon name="trash" />
                       </button>
                     </td>
@@ -298,6 +298,18 @@ export default function MaiTab({ caseId, mai, pitfalls, onSaved }: Props) {
       </div>
 
       <PitfallModal open={modalOpen} initial={editing} onCancel={() => setModalOpen(false)} onSave={savePitfall} />
+      <ConfirmModal
+        open={!!pendingDelete}
+        danger
+        title="Delete pitfall"
+        message={`Delete the pitfall "${pendingDelete?.description || ''}"? It is deleted straight away and unlinked from any CAPA action. This can't be undone.`}
+        confirmLabel="Delete"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) deletePitfall(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

@@ -6,14 +6,23 @@ import MultiSelect from '../../components/MultiSelect';
 import { loadDepartments, loadSpecialties } from '../../lib/lookups';
 import Icon from '../../components/Icon';
 import { useToast } from '../../lib/useToast';
+import { useRequiredMarks } from '../../lib/useRequiredMarks';
 
-/** Returns a check that shows the "Required fields missing" toast (same as the tabs) and reports whether all fields are filled. */
+/**
+ * Required-field check for the dialogs. `check(missing)` reports whether all fields are filled; if not, it shows the
+ * "Required fields missing" toast (same as the tabs) and marks the empty fields in red via `invalid` / `show`.
+ */
 function useRequiredCheck() {
   const { toast } = useToast();
-  return (missing: string[]) => {
-    if (!missing.length) return true;
-    toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
-    return false;
+  const marks = useRequiredMarks();
+  return {
+    ...marks,
+    check(missing: string[]) {
+      if (!missing.length) return true;
+      toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
+      marks.flag();
+      return false;
+    },
   };
 }
 
@@ -78,7 +87,8 @@ export function PitfallModal({
   const [specialtyIds, setSpecialtyIds] = useState<string[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const checkRequired = useRequiredCheck();
+  const req = useRequiredCheck();
+  const { reset: resetMarks } = req;
 
   useEffect(() => {
     loadDepartments()
@@ -97,6 +107,7 @@ export function PitfallModal({
 
   useEffect(() => {
     if (open) {
+      resetMarks();
       setDescription(initial?.description || '');
       setErrortype(initial?.errortype != null ? String(initial.errortype) : '');
       setCausality(initial?.causality != null ? String(initial.causality) : '');
@@ -109,14 +120,14 @@ export function PitfallModal({
         ...cur,
       }));
     }
-  }, [open, initial]);
+  }, [open, initial, resetMarks]);
 
   async function save() {
     const missing: string[] = [];
     if (!description.trim()) missing.push('Description');
     if (errortype === '') missing.push('Error Type (PW)');
     if (causality === '') missing.push('Causality');
-    if (!checkRequired(missing)) return;
+    if (!req.check(missing)) return;
     if (description.length > 2000) return;
     setSaving(true);
     try {
@@ -137,12 +148,12 @@ export function PitfallModal({
 
   return (
     <Modal open={open} title={initial?.id ? 'Edit Pitfall' : 'Add Pitfall'} onClose={onCancel}>
-      <div className="field">
-        <label className="field-lbl">Description *</label>
+      <div className={'field' + req.invalid(!description.trim())}>
+        <label className="field-lbl">Description <span className="nr-required">*</span></label>
         <textarea className="field-input" rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
-      <div className="field">
-        <label className="field-lbl">Error Type (PW) *</label>
+      <div className={'field' + req.invalid(errortype === '')}>
+        <label className="field-lbl">Error Type (PW) <span className="nr-required">*</span></label>
         <div className="select-wrap">
           <select className="field-input" value={errortype} onChange={(e) => setErrortype(e.target.value)}>
             <option value="">Select…</option>
@@ -155,8 +166,8 @@ export function PitfallModal({
           <span className="sel-arrow">▼</span>
         </div>
       </div>
-      <div className="field">
-        <label className="field-lbl">Causality *</label>
+      <div className={'field' + req.invalid(causality === '')}>
+        <label className="field-lbl">Causality <span className="nr-required">*</span></label>
         <div className="select-wrap">
           <select className="field-input" value={causality} onChange={(e) => setCausality(e.target.value)}>
             <option value="">Select…</option>
@@ -242,10 +253,12 @@ export function CapaActionModal({
   const [deadline, setDeadline] = useState('');
   const [status, setStatus] = useState('415920000');
   const [saving, setSaving] = useState(false);
-  const checkRequired = useRequiredCheck();
+  const req = useRequiredCheck();
+  const { reset: resetMarks } = req;
 
   useEffect(() => {
     if (open) {
+      resetMarks();
       setType(initial?.type != null ? String(initial.type) : '');
       setDecisionOutcome(initial?.decisionOutcome != null ? String(initial.decisionOutcome) : '');
       setAction(initial?.action || '');
@@ -257,7 +270,7 @@ export function CapaActionModal({
       setDeadline(initial?.deadline ? isoDate(initial.deadline) : '');
       setStatus(initial?.status != null ? String(initial.status) : '415920000');
     }
-  }, [open, initial]);
+  }, [open, initial, resetMarks]);
 
   async function save() {
     // Linked Pitfalls is required once the case has pitfalls to link.
@@ -270,7 +283,7 @@ export function CapaActionModal({
     if (!ownerId) missing.push('Task Owner');
     if (!managerId) missing.push('Direct Task Owner Manager');
     if (!deadline) missing.push('Deadline');
-    if (!checkRequired(missing)) return;
+    if (!req.check(missing)) return;
     if (action.length > 2000) return;
     setSaving(true);
     try {
@@ -294,8 +307,8 @@ export function CapaActionModal({
 
   return (
     <Modal open={open} title={initial?.id ? 'Edit CAPA Action' : 'Add CAPA Action'} onClose={onCancel}>
-      <div className="field">
-        <label className="field-lbl">CAPA Action Type *</label>
+      <div className={'field' + req.invalid(type === '')}>
+        <label className="field-lbl">CAPA Action Type <span className="nr-required">*</span></label>
         <div className="select-wrap">
           <select className="field-input" value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">Select…</option>
@@ -308,8 +321,8 @@ export function CapaActionModal({
           <span className="sel-arrow">▼</span>
         </div>
       </div>
-      <div className="field">
-        <label className="field-lbl">Decision Outcome *</label>
+      <div className={'field' + req.invalid(decisionOutcome === '')}>
+        <label className="field-lbl">Decision Outcome <span className="nr-required">*</span></label>
         <div className="select-wrap">
           <select className="field-input" value={decisionOutcome} onChange={(e) => setDecisionOutcome(e.target.value)}>
             <option value="">Select…</option>
@@ -322,12 +335,14 @@ export function CapaActionModal({
           <span className="sel-arrow">▼</span>
         </div>
       </div>
-      <div className="field">
-        <label className="field-lbl">Action *</label>
+      <div className={'field' + req.invalid(!action.trim())}>
+        <label className="field-lbl">Action <span className="nr-required">*</span></label>
         <textarea className="field-input" rows={2} maxLength={2000} value={action} onChange={(e) => setAction(e.target.value)} />
       </div>
-      <div className="field">
-        <label className="field-lbl">Linked Pitfalls{pitfallOptions.length ? ' *' : ''}</label>
+      <div className={'field' + req.invalid(pitfallOptions.length > 0 && pitfallIds.length === 0)}>
+        <label className="field-lbl">
+          Linked Pitfalls{pitfallOptions.length ? <> <span className="nr-required">*</span></> : null}
+        </label>
         {pitfallOptions.length ? (
           <MultiSelect
             searchable
@@ -341,11 +356,11 @@ export function CapaActionModal({
           <div className="field-hint">No pitfalls on this case yet. Add them in the MAI Scoring tab's Pitfall Register to link them here.</div>
         )}
       </div>
-      <UserPicker label="Task Owner" required value={ownerId} valueName={ownerName} onChange={(id, name) => { setOwnerId(id); setOwnerName(name); }} />
-      <UserPicker label="Direct Task Owner Manager" required value={managerId} valueName={managerName} onChange={(id, name) => { setManagerId(id); setManagerName(name); }} />
+      <UserPicker label="Task Owner" required invalid={req.show && !ownerId} value={ownerId} valueName={ownerName} onChange={(id, name) => { setOwnerId(id); setOwnerName(name); }} />
+      <UserPicker label="Direct Task Owner Manager" required invalid={req.show && !managerId} value={managerId} valueName={managerName} onChange={(id, name) => { setManagerId(id); setManagerName(name); }} />
       <div className="form-grid">
-        <div className="field">
-          <label className="field-lbl">Deadline *</label>
+        <div className={'field' + req.invalid(!deadline)}>
+          <label className="field-lbl">Deadline <span className="nr-required">*</span></label>
           <input className="field-input" type="date" min={minDeadlineDate()} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         </div>
         <div className="field">
@@ -396,7 +411,8 @@ export function PhysicianFeedbackModal({
   const [names, setNames] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
-  const checkRequired = useRequiredCheck();
+  const req = useRequiredCheck();
+  const { reset: resetMarks } = req;
 
   // Specialties tagged "Default" only (see loadSpecialties).
   useEffect(() => {
@@ -410,20 +426,21 @@ export function PhysicianFeedbackModal({
 
   useEffect(() => {
     if (open) {
+      resetMarks();
       setPhysicianName(initial?.physicianName || '');
       setSpecialtyId(initial?.specialtyId || '');
       setFeedback(initial?.feedback || '');
       // A saved specialty that is now inactive or untagged isn't in the option list, so keep its name.
       if (initial?.specialtyId) setNames((cur) => ({ [initial.specialtyId]: initial.specialtyName, ...cur }));
     }
-  }, [open, initial]);
+  }, [open, initial, resetMarks]);
 
   async function save() {
     const missing: string[] = [];
     if (!physicianName.trim()) missing.push('Physician Name');
     if (!specialtyId) missing.push('Specialty');
     if (!feedback.trim()) missing.push('Treating Physician Feedback');
-    if (!checkRequired(missing)) return;
+    if (!req.check(missing)) return;
     if (physicianName.length > 850 || feedback.length > 2000) return;
     setSaving(true);
     try {
@@ -435,12 +452,12 @@ export function PhysicianFeedbackModal({
 
   return (
     <Modal open={open} title={initial?.id ? 'Edit Physician Feedback' : 'Add Physician Feedback'} onClose={onCancel}>
-      <div className="field">
-        <label className="field-lbl">Physician Name *</label>
+      <div className={'field' + req.invalid(!physicianName.trim())}>
+        <label className="field-lbl">Physician Name <span className="nr-required">*</span></label>
         <input className="field-input" type="text" maxLength={850} value={physicianName} onChange={(e) => setPhysicianName(e.target.value)} />
       </div>
-      <div className="field">
-        <label className="field-lbl">Specialty *</label>
+      <div className={'field' + req.invalid(!specialtyId)}>
+        <label className="field-lbl">Specialty <span className="nr-required">*</span></label>
         <MultiSelect
           single
           searchable
@@ -451,8 +468,8 @@ export function PhysicianFeedbackModal({
           onChange={(v) => setSpecialtyId(v[0] || '')}
         />
       </div>
-      <div className="field">
-        <label className="field-lbl">Treating Physician Feedback *</label>
+      <div className={'field' + req.invalid(!feedback.trim())}>
+        <label className="field-lbl">Treating Physician Feedback <span className="nr-required">*</span></label>
         <textarea className="field-input" rows={3} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -489,21 +506,23 @@ export function AdditionalRemarkModal({
   const [userName, setUserName] = useState('');
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
-  const checkRequired = useRequiredCheck();
+  const req = useRequiredCheck();
+  const { reset: resetMarks } = req;
 
   useEffect(() => {
     if (open) {
+      resetMarks();
       setUserId(initial?.userId || '');
       setUserName(initial?.userName || '');
       setFeedback(initial?.feedback || '');
     }
-  }, [open, initial]);
+  }, [open, initial, resetMarks]);
 
   async function save() {
     const missing: string[] = [];
     if (!userId) missing.push('User');
     if (!feedback.trim()) missing.push('User Feedback');
-    if (!checkRequired(missing)) return;
+    if (!req.check(missing)) return;
     if (feedback.length > 2000) return;
     setSaving(true);
     try {
@@ -515,9 +534,9 @@ export function AdditionalRemarkModal({
 
   return (
     <Modal open={open} title={initial?.id ? 'Edit Additional Remark' : 'Add Additional Remark'} onClose={onCancel}>
-      <UserPicker label="User" required value={userId} valueName={userName} onChange={(id, name) => { setUserId(id); setUserName(name); }} />
-      <div className="field" style={{ marginTop: 14 }}>
-        <label className="field-lbl">User Feedback *</label>
+      <UserPicker label="User" required invalid={req.show && !userId} value={userId} valueName={userName} onChange={(id, name) => { setUserId(id); setUserName(name); }} />
+      <div className={'field' + req.invalid(!feedback.trim())} style={{ marginTop: 14 }}>
+        <label className="field-lbl">User Feedback <span className="nr-required">*</span></label>
         <textarea className="field-input" rows={3} maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -536,14 +555,18 @@ export function AdditionalRemarkModal({
 export function DelayReasonModal({ open, onLeave, onSave }: { open: boolean; onLeave: () => void; onSave: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
-  const checkRequired = useRequiredCheck();
+  const req = useRequiredCheck();
+  const { reset: resetMarks } = req;
 
   useEffect(() => {
-    if (open) setReason('');
-  }, [open]);
+    if (open) {
+      setReason('');
+      resetMarks();
+    }
+  }, [open, resetMarks]);
 
   async function save() {
-    if (saving || !checkRequired(reason.trim() ? [] : ['Delay Reason'])) return;
+    if (saving || !req.check(reason.trim() ? [] : ['Delay Reason'])) return;
     setSaving(true);
     try {
       await onSave(reason.trim());
@@ -592,6 +615,7 @@ export function ConfirmModal({
   message,
   confirmLabel,
   cancelLabel = 'Cancel',
+  danger,
   onConfirm,
   onCancel,
 }: {
@@ -600,20 +624,22 @@ export function ConfirmModal({
   message: string;
   confirmLabel: string;
   cancelLabel?: string;
+  /** For removals: red callout and confirm button. */
+  danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
     <Modal open={open} title={title} onClose={onCancel}>
-      <div className="delay-callout">
-        <Icon name="alertTriangle" />
+      <div className={'delay-callout' + (danger ? ' danger' : '')}>
+        <Icon name={danger ? 'trash' : 'alertTriangle'} />
         <span>{message}</span>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
         <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={onCancel}>
           {cancelLabel}
         </button>
-        <button className="btn btn-primary" style={{ flex: 1 }} onClick={onConfirm}>
+        <button className={'btn ' + (danger ? 'btn-danger' : 'btn-primary')} style={{ flex: 1 }} onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

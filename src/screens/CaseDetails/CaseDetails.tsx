@@ -18,6 +18,7 @@ import { CAPA_ACTION_CLOSED, CAPA_ACTION_NEW, MORBIDITY_STATUS as STATUS_VALUE, 
 import type { CaseState, TabId } from './types';
 import { TABS } from './types';
 import { useToast } from '../../lib/useToast';
+import { useRequiredMarks } from '../../lib/useRequiredMarks';
 import { fmtDate, fmtDateTime, minDeadlineDate, toLocalDateTimeInputValue } from '../../lib/format';
 import {
   CAPA_STATUS,
@@ -76,10 +77,11 @@ function BoolToggle({ value, onChange }: { value: boolean | null | undefined; on
   );
 }
 
+/** Errors aren't repeated here: missing fields are marked in red on the form and failures are shown as a toast. */
 function SaveBar({ dirty, saving, feedback, error, onSave }: { dirty: boolean; saving: boolean; feedback: string; error: boolean; onSave: () => void }) {
   return (
     <div className="panel-save-bar">
-      <span className={'save-feedback' + (error ? ' error' : feedback ? ' saved' : '')}>{feedback}</span>
+      <span className={'save-feedback' + (!error && feedback ? ' saved' : '')}>{error ? '' : feedback}</span>
       <button className="btn btn-primary" disabled={!dirty || saving} onClick={onSave}>
         <Icon name={saving ? 'spinner' : 'save'} spin={saving} /> {saving ? 'Saving…' : 'Save Changes'}
       </button>
@@ -533,6 +535,7 @@ function MeetingPanel({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+  const marks = useRequiredMarks();
 
   useEffect(() => {
     setNote(attendee?.morbidit_schedullingnote || '');
@@ -551,8 +554,7 @@ function MeetingPanel({
     if (!schedule) missing.push('Schedule Meeting (Date & Time)');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
-      setFeedback(`Required: ${missing.join('; ')}`);
-      setError(true);
+      marks.flag();
       return;
     }
     const reviewedRemoved = specialtyLinks
@@ -784,7 +786,7 @@ function MeetingPanel({
           </div>
         </div>
         <div style={{ borderTop: '1px solid var(--ds-color-border)', marginTop: 6, paddingTop: 14 }}>
-          <div className="field" style={{ maxWidth: 340 }}>
+          <div className={'field' + marks.invalid(!schedule)} style={{ maxWidth: 340 }}>
             <label className="field-lbl">
               Schedule Meeting (Date &amp; Time) <span className="nr-required">*</span>
             </label>
@@ -842,6 +844,7 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+  const marks = useRequiredMarks();
 
   useEffect(() => {
     setTimeline(scenario?.morbidit_admissiontimelinechronological || '');
@@ -855,8 +858,7 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
     if (!timeline.trim()) missing.push('Admission Timeline (Chronological)');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
-      setFeedback(`Required: ${missing.join('; ')}`);
-      setError(true);
+      marks.flag();
       return;
     }
     setSaving(true);
@@ -899,7 +901,7 @@ function ScenarioPanel({ caseId, scenario, patient, onSaved }: { caseId: string;
             Case Scenario
           </div>
         </div>
-        <div className="field full">
+        <div className={'field full' + marks.invalid(!timeline.trim())}>
           <label className="field-lbl">
             Admission Timeline (Chronological) <span className="nr-required">*</span>
           </label>
@@ -1119,6 +1121,7 @@ function PeerReviewForm({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+  const marks = useRequiredMarks();
 
   function setDirty(v: boolean) {
     setDirtyState(v);
@@ -1158,8 +1161,7 @@ function PeerReviewForm({
     }
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
-      setFeedback(`Required: ${missing.join('; ')}`);
-      setError(true);
+      marks.flag();
       return;
     }
 
@@ -1249,18 +1251,18 @@ function PeerReviewForm({
         </div>
         {firstCat === '415920000' ? (
           <div className="form-grid">
-            <UserPicker label="Select Peer Reviewer" required value={firstId} valueName={firstName} onChange={(id, name) => { d(setFirstId)(id); setFirstName(name); }} />
+            <UserPicker label="Select Peer Reviewer" required invalid={marks.show && !firstId} value={firstId} valueName={firstName} onChange={(id, name) => { d(setFirstId)(id); setFirstName(name); }} />
             <div />
           </div>
         ) : (
-          <div className="field full">
+          <div className={'field full' + marks.invalid(!firstText.trim())}>
             <label className="field-lbl">
               First Peer Reviewer <span className="nr-required">*</span>
             </label>
             <input className="field-input" maxLength={100} value={firstText} onChange={(e) => d(setFirstText)(e.target.value)} />
           </div>
         )}
-        <div className="field full">
+        <div className={'field full' + marks.invalid(!cm.trim())}>
           <label className="field-lbl">
             Clinical Management Assessment <span className="nr-required">*</span>
           </label>
@@ -1272,7 +1274,7 @@ function PeerReviewForm({
           </label>
           <textarea className="field-input" rows={3} maxLength={2000} value={soc} onChange={(e) => d(setSoc)(e.target.value)} />
         </div>
-        <div className="field full">
+        <div className={'field full' + marks.invalid(!pit.trim())}>
           <label className="field-lbl">
             Identified Clinical Pitfalls <span className="nr-required">*</span>
           </label>
@@ -1282,11 +1284,11 @@ function PeerReviewForm({
           Clinical Judgement Checklist <span className="nr-required">*</span>
         </div>
         <div className="checklist">
-          <div className="check-card">
+          <div className={'check-card' + marks.invalid(preventable == null)}>
             <div className="check-q">Was the outcome judged to be preventable?</div>
             <BoolToggle value={preventable} onChange={d(setPreventable)} />
           </div>
-          <div className="check-card">
+          <div className={'check-card' + marks.invalid(gap == null)}>
             <div className="check-q">Is there a gap between procedures and practice?</div>
             <BoolToggle value={gap} onChange={d(setGap)} />
           </div>
@@ -1298,13 +1300,13 @@ function PeerReviewForm({
           <textarea className="field-input" rows={3} maxLength={2000} value={rrs} onChange={(e) => d(setRrs)(e.target.value)} />
         </div>
         <div className="form-grid">
-          <div className="field">
+          <div className={'field' + marks.invalid(co === '')}>
             <label className="field-lbl">
               Causality Opinion <span className="nr-required">*</span>
             </label>
             <Select value={co} onChange={d(setCo)} options={CAUSALITY_OP} />
           </div>
-          <div className="field">
+          <div className={'field' + marks.invalid(oo === '')}>
             <label className="field-lbl">
               Overall Opinion <span className="nr-required">*</span>
             </label>
@@ -1331,18 +1333,18 @@ function PeerReviewForm({
             </div>
             {secondCat === '415920000' ? (
               <div className="form-grid">
-                <UserPicker label="Second Peer Reviewer" required value={secondId} valueName={secondName} onChange={(id, name) => { d(setSecondId)(id); setSecondName(name); }} />
+                <UserPicker label="Second Peer Reviewer" required invalid={marks.show && !secondId} value={secondId} valueName={secondName} onChange={(id, name) => { d(setSecondId)(id); setSecondName(name); }} />
                 <div />
               </div>
             ) : (
-              <div className="field full">
+              <div className={'field full' + marks.invalid(!secondText.trim())}>
                 <label className="field-lbl">
                   Second Peer Reviewer <span className="nr-required">*</span>
                 </label>
                 <input className="field-input" maxLength={100} value={secondText} onChange={(e) => d(setSecondText)(e.target.value)} />
               </div>
             )}
-            <div className="field full">
+            <div className={'field full' + marks.invalid(!cm2.trim())}>
               <label className="field-lbl">
                 Clinical Management Assessment <span className="nr-required">*</span>
               </label>
@@ -1354,7 +1356,7 @@ function PeerReviewForm({
               </label>
               <textarea className="field-input" rows={3} maxLength={2000} value={soc2} onChange={(e) => d(setSoc2)(e.target.value)} />
             </div>
-            <div className="field full">
+            <div className={'field full' + marks.invalid(!pit2.trim())}>
               <label className="field-lbl">
                 Identified Clinical Pitfalls <span className="nr-required">*</span>
               </label>
@@ -1364,11 +1366,11 @@ function PeerReviewForm({
               Clinical Judgement Checklist <span className="nr-required">*</span>
             </div>
             <div className="checklist">
-              <div className="check-card">
+              <div className={'check-card' + marks.invalid(preventable2 == null)}>
                 <div className="check-q">Was the outcome judged to be preventable?</div>
                 <BoolToggle value={preventable2} onChange={d(setPreventable2)} />
               </div>
-              <div className="check-card">
+              <div className={'check-card' + marks.invalid(gap2 == null)}>
                 <div className="check-q">Is there a gap between procedures and practice?</div>
                 <BoolToggle value={gap2} onChange={d(setGap2)} />
               </div>
@@ -1380,13 +1382,13 @@ function PeerReviewForm({
               <textarea className="field-input" rows={3} maxLength={2000} value={rrs2} onChange={(e) => d(setRrs2)(e.target.value)} />
             </div>
             <div className="form-grid">
-              <div className="field">
+              <div className={'field' + marks.invalid(co2 === '')}>
                 <label className="field-lbl">
                   Causality Opinion <span className="nr-required">*</span>
                 </label>
                 <Select value={co2} onChange={d(setCo2)} options={CAUSALITY_OP} />
               </div>
-              <div className="field">
+              <div className={'field' + marks.invalid(oo2 === '')}>
                 <label className="field-lbl">
                   Overall Opinion <span className="nr-required">*</span>
                 </label>
@@ -1442,6 +1444,17 @@ function toArRow(r: CaseState['additionalRemarks'][number]): ArRow {
   };
 }
 let localRowSeq = 0;
+/** A removal waiting for the user to confirm it in the ConfirmModal. */
+interface PendingRemove {
+  title: string;
+  message: string;
+  run: () => void;
+}
+
+const pfbRowIncomplete = (r: PfbRow) => !r.physicianName.trim() || !r.specialtyId || !r.feedback.trim();
+const arRowIncomplete = (r: ArRow) => !r.userId || !r.feedback.trim();
+const capaRowIncomplete = (r: CapaRow) => !r.action.trim() || !r.ownerId || !r.managerId || !r.deadline;
+
 function nextLocalId(): string {
   localRowSeq += 1;
   return `local-${Date.now()}-${localRowSeq}`;
@@ -1457,6 +1470,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+  const marks = useRequiredMarks();
 
   // Physician Feedback / Additional Remark rows are staged locally and only written to
   // Dataverse when "Save Changes" is clicked — matching the rest of this tab instead of
@@ -1470,6 +1484,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   const [pfbEditing, setPfbEditing] = useState<PhysicianFeedbackPayload | null>(null);
   const [arModalOpen, setArModalOpen] = useState(false);
   const [arEditing, setArEditing] = useState<AdditionalRemarkPayload | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<PendingRemove | null>(null);
 
   useEffect(() => {
     setLit(ap?.morbidit_literaturereviewofpublishedevidence || '');
@@ -1508,7 +1523,6 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     setDirty(true);
   }
   function removePhysicianFeedback(row: PfbRow) {
-    if (!confirm('Remove this physician feedback entry?')) return;
     if (row.id) setPfbDeletedIds((ids) => [...ids, row.id!]);
     setPfbItems((items) => items.filter((it) => it.localId !== row.localId));
     setDirty(true);
@@ -1526,7 +1540,6 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
     setDirty(true);
   }
   function removeAdditionalRemark(row: ArRow) {
-    if (!confirm('Remove this remark?')) return;
     if (row.id) setArDeletedIds((ids) => [...ids, row.id!]);
     setArItems((items) => items.filter((it) => it.localId !== row.localId));
     setDirty(true);
@@ -1535,14 +1548,13 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
   async function save() {
     const missing: string[] = [];
     if (!lit.trim()) missing.push('Literature Review of Published Evidence');
-    const pfbMissing = pfbItems.some((r) => !r.physicianName.trim() || !r.specialtyId || !r.feedback.trim());
+    const pfbMissing = pfbItems.some(pfbRowIncomplete);
     if (pfbMissing) missing.push('Physician Feedback: all fields on every row');
-    const arMissing = arItems.some((r) => !r.userId || !r.feedback.trim());
+    const arMissing = arItems.some(arRowIncomplete);
     if (arMissing) missing.push('Additional Remark: user and feedback on every row');
     if (missing.length) {
       toast('Required fields missing', `Please complete: ${missing.join('; ')}.`, 'alert');
-      setFeedback(`Required: ${missing.join('; ')}`);
-      setError(true);
+      marks.flag();
       return;
     }
     setSaving(true);
@@ -1642,7 +1654,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
         <div className="bento-head">
           <div className="bento-title">Committee Members Opinion</div>
         </div>
-        <div className="field full">
+        <div className={'field full' + marks.invalid(!lit.trim())}>
           <label className="field-lbl">
             Literature Review of Published Evidence <span className="nr-required">*</span>
           </label>
@@ -1727,7 +1739,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
               </tr>
             ) : (
               pfbItems.map((r) => (
-                <tr key={r.localId}>
+                <tr key={r.localId} className={marks.invalid(pfbRowIncomplete(r)).trim() || undefined}>
                   <td>
                     {r.physicianName || '—'}
                     {r.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
@@ -1744,7 +1756,17 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
                     >
                       <Icon name="edit" />
                     </button>{' '}
-                    <button className="icon-btn del" onClick={() => removePhysicianFeedback(r)}>
+                    <button
+                      className="icon-btn del"
+                      title="Remove"
+                      onClick={() =>
+                        setPendingRemove({
+                          title: 'Remove physician feedback',
+                          message: `Remove the feedback from ${r.physicianName || 'this physician'}? It is deleted when you click Save Changes.`,
+                          run: () => removePhysicianFeedback(r),
+                        })
+                      }
+                    >
                       <Icon name="trash" />
                     </button>
                   </td>
@@ -1788,7 +1810,7 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
               </tr>
             ) : (
               arItems.map((r) => (
-                <tr key={r.localId}>
+                <tr key={r.localId} className={marks.invalid(arRowIncomplete(r)).trim() || undefined}>
                   <td>
                     {r.userName || '—'}
                     {r.dirty ? <span className="badge b-amber" style={{ marginLeft: 6 }}>Unsaved</span> : null}
@@ -1804,7 +1826,17 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
                     >
                       <Icon name="edit" />
                     </button>{' '}
-                    <button className="icon-btn del" onClick={() => removeAdditionalRemark(r)}>
+                    <button
+                      className="icon-btn del"
+                      title="Remove"
+                      onClick={() =>
+                        setPendingRemove({
+                          title: 'Remove remark',
+                          message: `Remove the remark from ${r.userName || 'this user'}? It is deleted when you click Save Changes.`,
+                          run: () => removeAdditionalRemark(r),
+                        })
+                      }
+                    >
                       <Icon name="trash" />
                     </button>
                   </td>
@@ -1819,6 +1851,18 @@ function AppraisalPanel({ state, setState }: { state: CaseState; setState: React
 
       <PhysicianFeedbackModal open={pfbModalOpen} initial={pfbEditing} onCancel={() => setPfbModalOpen(false)} onSave={stagePhysicianFeedback} />
       <AdditionalRemarkModal open={arModalOpen} initial={arEditing} onCancel={() => setArModalOpen(false)} onSave={stageAdditionalRemark} />
+      <ConfirmModal
+        open={!!pendingRemove}
+        danger
+        title={pendingRemove?.title || ''}
+        message={pendingRemove?.message || ''}
+        confirmLabel="Remove"
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          pendingRemove?.run();
+          setPendingRemove(null);
+        }}
+      />
     </div>
   );
 }
@@ -1866,8 +1910,10 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState(false);
+  const marks = useRequiredMarks();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<CapaActionPayload> | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<CapaRow | null>(null);
 
   // CAPA Actions are staged locally and only written to Dataverse when "Save Changes" is
   // clicked, same as the Committee Decisions field above them.
@@ -1938,7 +1984,6 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
     setDirty(true);
   }
   function removeCapaAction(row: CapaRow) {
-    if (!confirm('Remove this CAPA action?')) return;
     if (row.id) setCapaDeletedIds((ids) => [...ids, row.id!]);
     setCapaItems((items) => items.filter((it) => it.localId !== row.localId));
     setDirty(true);
@@ -1975,11 +2020,10 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
   }
 
   async function save() {
-    const capaMissing = capaItems.some((r) => !r.action.trim() || !r.ownerId || !r.managerId || !r.deadline);
+    const capaMissing = capaItems.some(capaRowIncomplete);
     if (capaMissing) {
       toast('Required fields missing', 'Please complete: CAPA Actions — action, owner, manager, and deadline on every row.', 'alert');
-      setFeedback('Required: CAPA Actions — action, owner, manager, and deadline on every row');
-      setError(true);
+      marks.flag();
       return;
     }
     setSaving(true);
@@ -2119,7 +2163,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                           ? 'b-danger'
                           : 'b-gold';
                 return (
-                  <tr key={a.localId}>
+                  <tr key={a.localId} className={marks.invalid(capaRowIncomplete(a)).trim() || undefined}>
                     <td>
                       <span className={'badge ' + (a.type === 415920000 ? 'b-gold' : 'b-green')}>{type}</span>
                     </td>
@@ -2163,7 +2207,7 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
                       >
                         <Icon name="edit" />
                       </button>{' '}
-                      <button className="icon-btn del" onClick={() => removeCapaAction(a)}>
+                      <button className="icon-btn del" title="Remove" onClick={() => setPendingRemove(a)}>
                         <Icon name="trash" />
                       </button>
                     </td>
@@ -2177,6 +2221,18 @@ function CapaPanel({ state, setState }: { state: CaseState; setState: React.Disp
 
       <SaveBar dirty={dirty} saving={saving} feedback={feedback} error={error} onSave={save} />
 
+      <ConfirmModal
+        open={!!pendingRemove}
+        danger
+        title="Remove CAPA action"
+        message={`Remove the CAPA action "${pendingRemove?.action || ''}"? It is deleted when you click Save Changes.`}
+        confirmLabel="Remove"
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (pendingRemove) removeCapaAction(pendingRemove);
+          setPendingRemove(null);
+        }}
+      />
       <CapaActionModal open={modalOpen} initial={editing} pitfallOptions={pitfallOptions} onCancel={() => setModalOpen(false)} onSave={stageCapaAction} />
     </div>
   );
