@@ -362,6 +362,22 @@
           "x-ms-read-only": true,
           "maxLength": 200
         },
+        "morbidit_tmstask": {
+          "type": "string",
+          "title": "TMS Task",
+          "x-ms-dataverse-attribute": "morbidit_tmstask",
+          "x-ms-dataverse-type": "LookupType",
+          "x-ms-schema-name": "morbidit_TMSTask"
+        },
+        "morbidit_tmstaskname": {
+          "type": "string",
+          "title": "morbidit_tmstaskname",
+          "x-ms-dataverse-attribute": "morbidit_tmstaskname",
+          "x-ms-dataverse-type": "StringType",
+          "x-ms-schema-name": "morbidit_TMSTaskName",
+          "x-ms-read-only": true,
+          "maxLength": 850
+        },
         "overriddencreatedon": {
           "type": "string",
           "title": "Record Created On",

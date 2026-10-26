@@ -49,6 +49,7 @@ export interface Morbidit_capaactionsesBase {
   "morbidit_DirectTaskOwnerManger@odata.bind"?: string;
   morbidit_name: string;
   "morbidit_TaskOwner@odata.bind"?: string;
+  "morbidit_TMSTask@odata.bind"?: string;
   overriddencreatedon?: string;
   statecode: Morbidit_capaactionsesstatecode;
   statuscode?: Morbidit_capaactionsesstatuscode;
@@ -75,6 +76,7 @@ export interface Morbidit_capaactionses extends Morbidit_capaactionsesBase {
   morbidit_directtaskownermangeryominame?: string;
   morbidit_taskownername?: string;
   morbidit_taskowneryominame?: string;
+  morbidit_tmstaskname?: string;
   ownerid: string;
   owneridname: string;
   owneridtype: string;
@@ -97,6 +99,8 @@ export interface Morbidit_capaactionses extends Morbidit_capaactionsesBase {
   _morbidit_directtaskownermanger_value?: string;
   morbidit_taskowner?: object;
   _morbidit_taskowner_value?: string;
+  morbidit_tmstask?: object;
+  _morbidit_tmstask_value?: string;
   owningbusinessunit?: object;
   _owningbusinessunit_value?: string;
   owningteam?: object;
