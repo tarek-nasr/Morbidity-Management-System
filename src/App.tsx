@@ -33,6 +33,10 @@ function AppShell() {
   useEffect(() => {
     getContext()
       .then((ctx) => {
+        // Deep link from the new-case email: ...?caseId=<guid> opens that case. Hosts may change the key's case.
+        const qp = ctx?.app?.queryParams || {};
+        const linkedCase = Object.entries(qp).find(([k]) => k.toLowerCase() === 'caseid')?.[1];
+        if (linkedCase) go('details', { id: linkedCase });
         if (ctx?.user?.fullName) setUserName(ctx.user.fullName);
         if (ctx?.user?.objectId) return getJobTitleByObjectId(ctx.user.objectId).then((t) => setJobTitle(t || ''));
       })
