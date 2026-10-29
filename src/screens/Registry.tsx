@@ -11,6 +11,8 @@ import Icon from '../components/Icon';
 
 type TypeFilter = 'all' | 'review' | 'full';
 
+const PAGE_SIZES = [20, 50, 100, 150, 200, 300];
+
 interface Props {
   onOpenCase: (id: string) => void;
   onNew: () => void;
@@ -34,6 +36,8 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [pageSize, setPageSize] = useState(20);
+  const [page, setPage] = useState(1);
 
   /** Loads cases + patients, then fills in peer-reviewer names in the background. When `silent`, cached rows stay on screen meanwhile. */
   async function load(silent = false) {
@@ -116,6 +120,12 @@ export default function Registry({ onOpenCase, onNew }: Props) {
       return hay.includes(s);
     });
   }, [cases, patients, peerNames, typeFilter, bu, specialty, doctor, diagnosis, dateFrom, dateTo, search]);
+
+  // Any filter/search/page-size change returns to page 1.
+  useEffect(() => setPage(1), [filtered, pageSize]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageStart = (Math.min(page, pageCount) - 1) * pageSize;
+  const pageRows = filtered.slice(pageStart, pageStart + pageSize);
 
   const total = cases.length;
   const review = cases.filter((c) => c.morbidit_typeofinvestigation === 415920000).length;
@@ -281,7 +291,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
                 </td>
               </tr>
             ) : (
-              filtered.map((c) => {
+              pageRows.map((c) => {
                 const p = c._morbidit_patient_value ? patients[c._morbidit_patient_value] : undefined;
                 const isReview = c.morbidit_typeofinvestigation === 415920000;
                 return (
@@ -313,6 +323,35 @@ export default function Registry({ onOpenCase, onNew }: Props) {
             )}
           </tbody>
         </table>
+        {!loading && filtered.length > 0 ? (
+          <div className="pager">
+            <label className="pager-size">
+              Rows per page:
+              <select className="field-input" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="pager-btn" disabled={page <= 1} onClick={() => setPage(1)} aria-label="First page" title="First page">
+              «
+            </button>
+            <button className="pager-btn" disabled={page <= 1} onClick={() => setPage((n) => n - 1)} aria-label="Previous page" title="Previous page">
+              ‹
+            </button>
+            <span className="pager-info" title={`${pageStart + 1}–${pageStart + pageRows.length} of ${filtered.length}`}>
+              Page {Math.min(page, pageCount)} of {pageCount}
+            </span>
+            <button className="pager-btn" disabled={page >= pageCount} onClick={() => setPage((n) => n + 1)} aria-label="Next page" title="Next page">
+              ›
+            </button>
+            <button className="pager-btn" disabled={page >= pageCount} onClick={() => setPage(pageCount)} aria-label="Last page" title="Last page">
+              »
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
