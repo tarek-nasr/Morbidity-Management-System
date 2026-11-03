@@ -6,6 +6,7 @@ import { exportCasesToExcel } from '../lib/excelExport';
 import { fmtDate, splitDiagnoses } from '../lib/format';
 import { TRIGGER_LABEL } from '../lib/optionSets';
 import { useToast } from '../lib/useToast';
+import { isPermissionError, type DataverseError } from '../lib/dataverse';
 import MultiSelect from '../components/MultiSelect';
 import Icon from '../components/Icon';
 
@@ -23,6 +24,8 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   const cached = getCachedCaseList();
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState<DataverseError | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
   const [cases, setCases] = useState<Morbidit_morbiditycases[]>(cached?.cases || []);
   const [patients, setPatients] = useState<Record<string, Ipd_visits>>(cached?.patients || {});
   const [peerNames, setPeerNames] = useState<Record<string, string>>(cached?.peerReviewerNames || {});
@@ -43,6 +46,8 @@ export default function Registry({ onOpenCase, onNew }: Props) {
   async function load(silent = false) {
     if (!silent) setLoading(true);
     setError(null);
+    setDenied(null);
+    setShowDetail(false);
     try {
       const { cases: c, patients: p } = await loadCaseList();
       setCases(c);
@@ -52,8 +57,17 @@ export default function Registry({ onOpenCase, onNew }: Props) {
       setPeerNames(names);
       setCachedCaseList({ cases: c, patients: p, peerReviewerNames: names });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load cases');
-      toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
+      if (isPermissionError(e)) {
+        // The access panel explains it; don't keep showing rows the user may no longer read.
+        setDenied(e);
+        setCases([]);
+        setPatients({});
+        setPeerNames({});
+        setCachedCaseList(null);
+      } else {
+        setError(e instanceof Error ? e.message : 'Failed to load cases');
+        toast('Load error', e instanceof Error ? e.message : String(e), 'alert');
+      }
     } finally {
       setLoading(false);
     }
@@ -177,7 +191,7 @@ export default function Registry({ onOpenCase, onNew }: Props) {
         <div>
           <div className="ph-title">Case Registry</div>
           <div className="ph-sub">
-            {loading ? 'Loading cases…' : error ? error : `${total} total · ${full} morbidity review case${full !== 1 ? 's' : ''} · ${review} case review-only`}
+            {loading ? 'Loading cases…' : denied ? 'Access required' : error ? 'Cases could not be loaded' : `${total} total · ${full} morbidity review case${full !== 1 ? 's' : ''} · ${review} case review-only`}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -271,6 +285,49 @@ export default function Registry({ onOpenCase, onNew }: Props) {
                   <div className="loading-full" style={{ height: 'auto', padding: '30px 20px' }}>
                     <div className="spinner" />
                     <div>Loading cases…</div>
+                  </div>
+                </td>
+              </tr>
+            ) : denied ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className="empty access-denied" role="alert">
+                    <div className="empty-icon">
+                      <Icon name="lock" />
+                    </div>
+                    <div className="empty-title">You don't have access to {denied.tableName || 'these'} records</div>
+                    <div className="empty-sub">
+                      Your account doesn't have permission to {denied.action || 'view'} {denied.tableName || 'this data'}. Ask your Power Platform
+                      administrator to add this access to your security role, then try again.
+                    </div>
+                    <div className="access-actions">
+                      <button className="btn btn-primary" onClick={() => load()}>
+                        <Icon name="refresh" /> Try again
+                      </button>
+                      <button className="btn btn-ghost" onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
+                        {showDetail ? 'Hide details' : 'Details for your administrator'}
+                      </button>
+                    </div>
+                    {showDetail ? (
+                      <pre className="access-detail">
+                        {`Table: ${denied.tableName} (${denied.entitySet})\nMissing: ${denied.action} privilege\nStatus: ${denied.status ?? 'n/a'}\n\n${denied.detail}`}
+                      </pre>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className="empty access-denied" role="alert">
+                    <div className="empty-icon">
+                      <Icon name="alertTriangle" />
+                    </div>
+                    <div className="empty-title">Cases could not be loaded</div>
+                    <div className="empty-sub">Something went wrong while loading the registry. Check your connection and try again.</div>
+                    <button className="btn btn-primary" onClick={() => load()}>
+                      <Icon name="refresh" /> Try again
+                    </button>
                   </div>
                 </td>
               </tr>

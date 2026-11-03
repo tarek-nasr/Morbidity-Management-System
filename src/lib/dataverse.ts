@@ -8,7 +8,7 @@ import { MicrosoftDataverseService } from '../generated/services/MicrosoftDatave
  * write goes through the Dataverse connector's "...WithOrganization" operations instead,
  * which take the target environment explicitly.
  */
-export const DATAVERSE_ORG_URL = 'https://org319b4ea9.crm4.dynamics.com';
+export const DATAVERSE_ORG_URL = 'https://org19eaa06a.crm4.dynamics.com/';
 
 const FORMATTED = '@OData.Community.Display.V1.FormattedValue';
 /** Formatted values give lookup/choice display names; maxpagesize controls paging (never $top for "all rows"). */
@@ -21,9 +21,90 @@ const MULTI_SELECT = new Set(['morbidit_morbiditytrigger', 'morbidit_casereviewc
 
 type Row = Record<string, unknown>;
 
+export type DataverseErrorKind = 'permission' | 'auth' | 'other';
+
+/** Readable verbs for Dataverse privilege names (prvRead…, prvWrite…). */
+const PRIVILEGE_VERB: Record<string, string> = {
+  Read: 'view',
+  Create: 'create',
+  Write: 'edit',
+  Delete: 'delete',
+  Append: 'link',
+  AppendTo: 'link',
+  Assign: 'assign',
+  Share: 'share',
+};
+
+/**
+ * A failed Dataverse call. Permission and sign-in failures get a message a user can act on;
+ * the raw service response stays on `detail` (and in the console) for support.
+ */
+export class DataverseError extends Error {
+  readonly kind: DataverseErrorKind;
+  readonly entitySet: string;
+  readonly detail: string;
+  readonly status?: number;
+  /** Display name of the table, e.g. "Morbidity Case". */
+  readonly tableName?: string;
+  /** What the user was denied, e.g. "view". */
+  readonly action?: string;
+
+  constructor(
+    message: string,
+    info: { kind: DataverseErrorKind; entitySet: string; detail: string; status?: number; tableName?: string; action?: string }
+  ) {
+    super(message);
+    this.name = 'DataverseError';
+    this.kind = info.kind;
+    this.entitySet = info.entitySet;
+    this.detail = info.detail;
+    this.status = info.status;
+    this.tableName = info.tableName;
+    this.action = info.action;
+  }
+}
+
+export function isPermissionError(e: unknown): e is DataverseError {
+  return e instanceof DataverseError && e.kind === 'permission';
+}
+
+/** The connector wraps Dataverse's {"error":{code,message}} JSON as a string inside its own error object. */
+function parseServiceError(error: unknown) {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error);
+  const outer = (error && typeof error === 'object' ? error : {}) as { message?: unknown; status?: unknown };
+  const status = typeof outer.status === 'number' ? outer.status : undefined;
+  let text = typeof outer.message === 'string' ? outer.message : raw;
+  let code: string | undefined;
+  try {
+    const inner = JSON.parse(text)?.error;
+    if (inner) {
+      code = inner.code;
+      if (typeof inner.message === 'string') text = inner.message;
+    }
+  } catch {
+    // Not JSON: keep the text as is.
+  }
+  return { raw, status, code, text };
+}
+
 function fail(op: string, entitySet: string, error: unknown): never {
-  const detail = error instanceof Error ? error.message : JSON.stringify(error);
-  throw new Error(`Dataverse ${op} on ${entitySet} failed: ${detail}`);
+  const { raw, status, code, text } = parseServiceError(error);
+  // 0x80040220 = missing privilege; "is missing prv…" names which one.
+  const missing = /missing prv(AppendTo|Append|Read|Create|Write|Delete|Assign|Share)/i.exec(text);
+  if (missing || code === '0x80040220' || status === 403) {
+    const tableName = /LocalizedName='([^']+)'/.exec(text)?.[1] ?? entitySet;
+    const action = missing ? PRIVILEGE_VERB[missing[1]] ?? op : op === 'read' ? 'view' : op;
+    console.error(`[M&M] Permission denied: ${op} on ${entitySet}`, raw);
+    throw new DataverseError(
+      `You don't have permission to ${action} ${tableName} records. Ask your Power Platform administrator to add this access to your security role.`,
+      { kind: 'permission', entitySet, detail: raw, status, tableName, action }
+    );
+  }
+  if (status === 401) {
+    throw new DataverseError('Your session has expired. Reload the app and sign in again.', { kind: 'auth', entitySet, detail: raw, status });
+  }
+  // Kept in this form: callers match on the service text (e.g. duplicate-key detection).
+  throw new DataverseError(`Dataverse ${op} on ${entitySet} failed: ${raw}`, { kind: 'other', entitySet, detail: raw, status });
 }
 
 /** Shapes a Web API row the way the Power Apps SDK did: "<column>name" display names and multi-select arrays. */

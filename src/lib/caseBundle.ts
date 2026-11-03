@@ -85,7 +85,7 @@ export function getCachedCaseList(): CaseList | null {
   return cachedCaseList;
 }
 
-export function setCachedCaseList(list: CaseList) {
+export function setCachedCaseList(list: CaseList | null) {
   cachedCaseList = list;
 }
 
