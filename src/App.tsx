@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { getContext } from '@microsoft/power-apps/app';
-import { PulseNavigation, createDataverseClient } from 'pulse-shared-navigation';
-import { MicrosoftDataverseService } from './generated/services/MicrosoftDataverseService';
 import './App.css';
 import { ToastProvider } from './lib/toast';
 import Icon from './components/Icon';
@@ -12,18 +10,11 @@ import Registry from './screens/Registry';
 import NewRequest from './screens/NewRequest';
 import CaseDetails from './screens/CaseDetails/CaseDetails';
 
-// Created once: a new client per render would reset Pulse's cached user lookup and reload its data.
-const pulseClient = createDataverseClient(MicrosoftDataverseService);
-/** This app's appId (power.config.json), used by Pulse to highlight M&M in its menu. */
-const POWER_APP_ID = '71d62513-532c-4e0a-a058-42bf0f78829d';
-
 function AppShell() {
   const [view, setView] = useState<ViewName>('registry');
   const [params, setParams] = useState<NavParams>({});
   // The M&M sidebar is always shown on wide screens; this only opens it as an overlay on phones.
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  // The shared Andalusia Pulse navigation is a slide-in drawer opened from the header, over this app's own sidebar.
-  const [pulseOpen, setPulseOpen] = useState(false);
   const [userName, setUserName] = useState('Clinical Governance');
   const [jobTitle, setJobTitle] = useState('');
   const [registryKey, setRegistryKey] = useState(0);
@@ -56,26 +47,8 @@ function AppShell() {
 
   return (
     <>
-      <PulseNavigation
-        client={pulseClient}
-        variant="overlay"
-        isOpen={pulseOpen}
-        onClose={() => setPulseOpen(false)}
-        powerAppId={POWER_APP_ID}
-        className="pulse-nav"
-      />
       <div className="topbar">
         <div className="tb-left">
-          <button
-            type="button"
-            className={'tb-icon-btn pulse-toggle' + (pulseOpen ? ' active' : '')}
-            onClick={() => setPulseOpen((o) => !o)}
-            aria-label={pulseOpen ? 'Close Andalusia Pulse' : 'Open Andalusia Pulse'}
-            aria-expanded={pulseOpen}
-            title="Andalusia Pulse"
-          >
-            <Icon name="layers" />
-          </button>
           {/* Phones only (hidden on wide screens, where the M&M sidebar is always visible). */}
           <button
             type="button"

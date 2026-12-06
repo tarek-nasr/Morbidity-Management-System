@@ -21,7 +21,7 @@
   --hover:var(--ds-color-surface-hover);
   --selected:var(--ds-color-surface-selected);
   --topbar-h:64px;
-  --sidebar-w:272px; /* same width as the Andalusia Pulse menu (--psn-sidebar-w) */
+  --sidebar-w:272px;
 }
 .dark-mode{--card-border:rgba(255,255,255,.08);}
 
@@ -61,14 +61,6 @@ svg.icon.icon-spin{animation:spin 1.4s linear infinite;}
 .tb-icon-btn.active{background:var(--selected);border-color:#9FC8BC;color:var(--primary);}
 .tb-icon-btn svg.icon{width:20px;height:20px;}
 .dark-mode .tb-icon-btn{background:var(--ds-color-surface-raised);border-color:#383B40;color:#CBD4D1;}
-.tb-icon-btn.pulse-toggle{color:var(--primary);}
-.tb-icon-btn.pulse-toggle:hover,.tb-icon-btn.pulse-toggle.active{background:var(--primary-soft);border-color:var(--primary-line);}
-/* Andalusia Pulse shared navigation: its default layer (40) sits under this header (60) and the M&M
-   sidebar (50/70), so it opened underneath them. Lift the drawer and its backdrop above both;
-   dialogs (500) and toasts (600) stay on top. Set directly as well as via the variable. */
-.psn-root.pulse-nav{--psn-z:400;}
-.psn-root.pulse-nav .psn-sidebar{z-index:400;}
-.psn-root.pulse-nav .psn-backdrop{z-index:395;}
 .tb-menu-btn{display:none;}
 
 /* ---------- Navigation (always dark teal) ---------- */
