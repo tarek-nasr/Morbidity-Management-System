@@ -1,20 +1,18 @@
-import type { IOperationResult } from '@microsoft/power-apps/data';
+import { getClient, type IOperationResult } from '@microsoft/power-apps/data';
 import type { IGetAllOptions, IGetOptions } from '../generated/models/CommonModels';
-import { MicrosoftDataverseService } from '../generated/services/MicrosoftDataverseService';
+import { dataSourcesInfo } from '../../.power/schemas/appschemas/dataSourcesInfo';
 
 /**
- * The code app is deployed to one environment (org998df960) but its tables live in another.
- * Per-table generated services always hit the app's home environment, so every read and
- * write goes through the Dataverse connector's "...WithOrganization" operations instead,
- * which take the target environment explicitly.
+ * The code app and its tables are in the same Dataverse environment, so every call goes through
+ * the app's own Dataverse data sources (power.config.json "databaseReferences"), keyed by entity
+ * set name in dataSourcesInfo. This wrapper adds what the generated services lack: readable
+ * permission errors, paging through every row, and consistent row shapes.
  */
-export const DATAVERSE_ORG_URL = 'https://org319b4ea9.crm4.dynamics.com/';
+const client = getClient(dataSourcesInfo);
 
 const FORMATTED = '@OData.Community.Display.V1.FormattedValue';
-/** Formatted values give lookup/choice display names; maxpagesize controls paging (never $top for "all rows"). */
-const PREFER_READ = 'odata.include-annotations="OData.Community.Display.V1.FormattedValue",odata.maxpagesize=5000';
-const PREFER_WRITE = 'return=representation';
-const ACCEPT = 'application/json';
+/** Rows per request when reading every row (the SDK default is 500). */
+const PAGE_SIZE = 5000;
 
 /** Multi-select choice columns: the Web API uses "1,2,3" strings; the app (like the Power Apps SDK) uses arrays. */
 const MULTI_SELECT = new Set(['morbidit_morbiditytrigger', 'morbidit_casereviewcriteria', 'and_tag']);
@@ -68,7 +66,7 @@ export function isPermissionError(e: unknown): e is DataverseError {
   return e instanceof DataverseError && e.kind === 'permission';
 }
 
-/** The connector wraps Dataverse's {"error":{code,message}} JSON as a string inside its own error object. */
+/** The SDK may wrap Dataverse's {"error":{code,message}} JSON as a string inside its own error object. */
 function parseServiceError(error: unknown) {
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error);
   const outer = (error && typeof error === 'object' ? error : {}) as { message?: unknown; status?: unknown };
@@ -136,23 +134,6 @@ function toApi(record: object): Row {
 }
 
 /**
- * The connector's @odata.nextLink points at its own invoke endpoint, with the real Dataverse
- * continuation URL URL-encoded inside a "next" parameter — unwrap it to get the $skiptoken.
- */
-function skipTokenFrom(nextLink: unknown): string | undefined {
-  if (typeof nextLink !== 'string' || !nextLink) return undefined;
-  try {
-    const outer = new URL(nextLink);
-    const inner = outer.searchParams.get('next') ?? nextLink;
-    const q = inner.indexOf('?');
-    const params = new URLSearchParams(q >= 0 ? inner.substring(q + 1) : inner);
-    return params.get('$skiptoken') ?? outer.searchParams.get('$skiptoken') ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Same interface as the generated per-table services (getAll / get / create / update / delete),
  * so screens keep their existing calls and only the import changes.
  */
@@ -167,93 +148,65 @@ export interface DataverseTable<T> {
 export function dataverseTable<T>(entitySet: string): DataverseTable<T> {
   return {
     async getAll(options = {}) {
-      const select = options.select?.join(',');
-      const orderBy = options.orderBy?.join(',');
       const rows: T[] = [];
       let skipToken: string | undefined;
-      // With $top Dataverse returns that many rows and no nextLink; without it, follow every page.
+      // With top the SDK returns that many rows in one page; without it, follow every page.
       do {
-        const res = await MicrosoftDataverseService.ListRecordsWithOrganization(
-          DATAVERSE_ORG_URL,
-          entitySet,
-          PREFER_READ,
-          ACCEPT,
-          undefined,
-          undefined,
-          select,
-          options.filter,
-          orderBy,
-          undefined,
-          undefined,
-          options.top,
-          skipToken
-        );
+        const res = await client.retrieveMultipleRecordsAsync<unknown>(entitySet, {
+          ...options,
+          maxPageSize: options.top == null ? options.maxPageSize ?? PAGE_SIZE : options.maxPageSize,
+          skipToken,
+        });
         if (!res.success) fail('read', entitySet, res.error);
-        const value = (res.data?.value as unknown[]) || [];
-        value.forEach((r) => rows.push(fromApi<T>(r)));
-        const next = options.top == null ? skipTokenFrom(res.data?.['@odata.nextLink']) : undefined;
-        // Stop if the connector hands back the same page again rather than looping forever.
+        (res.data || []).forEach((r) => rows.push(fromApi<T>(r)));
+        const next = options.top == null ? res.skipToken : undefined;
+        // Stop if the same page comes back again rather than looping forever.
         skipToken = next && next !== skipToken ? next : undefined;
       } while (skipToken);
       return { success: true, data: rows };
     },
 
     async get(id, options = {}) {
-      const res = await MicrosoftDataverseService.GetItemWithOrganization(
-        PREFER_READ,
-        ACCEPT,
-        DATAVERSE_ORG_URL,
-        entitySet,
-        id,
-        undefined,
-        undefined,
-        options.select?.join(',')
-      );
+      const res = await client.retrieveRecordAsync<unknown>(entitySet, id, options);
       if (!res.success) fail('read', entitySet, res.error);
       return { success: true, data: fromApi<T>(res.data) };
     },
 
     async create(record) {
-      const res = await MicrosoftDataverseService.CreateRecordWithOrganization(PREFER_WRITE, ACCEPT, DATAVERSE_ORG_URL, entitySet, toApi(record));
+      const res = await client.createRecordAsync<Row, unknown>(entitySet, toApi(record));
       if (!res.success) fail('create', entitySet, res.error);
       return { success: true, data: fromApi<T>(res.data) };
     },
 
     async update(id, changedFields) {
-      // UpdateOnly with If-Match "*" never creates a row (UpdateRecordWithOrganization is an upsert).
-      const res = await MicrosoftDataverseService.UpdateOnlyRecordWithOrganization(
-        PREFER_WRITE,
-        ACCEPT,
-        '*',
-        DATAVERSE_ORG_URL,
-        entitySet,
-        id,
-        toApi(changedFields)
-      );
+      const res = await client.updateRecordAsync<Row, unknown>(entitySet, id, toApi(changedFields));
       if (!res.success) fail('update', entitySet, res.error);
       return { success: true, data: fromApi<T>(res.data) };
     },
 
     async delete(id) {
-      const res = await MicrosoftDataverseService.DeleteRecordWithOrganization(DATAVERSE_ORG_URL, entitySet, id);
+      const res = await client.deleteRecordAsync(entitySet, id);
       if (!res.success) fail('delete', entitySet, res.error);
     },
   };
 }
 
-/** Uploads base64 content into a File column of a row in the M&M environment. */
+function base64ToBytes(base64: string): Uint8Array {
+  const bin = window.atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/** Uploads base64 content into a File column of a row. */
 export async function uploadFileColumn(entitySet: string, id: string, column: string, base64: string, fileName: string): Promise<void> {
-  const res = await MicrosoftDataverseService.UpdateEntityFileImageFieldContentWithOrganization(
-    // The SDK already sends Content-Type: application/octet-stream for binary bodies; passing it
-    // here too doubles the header ("application/octet-stream, application/octet-stream") and
-    // Dataverse rejects the upload. Undefined header parameters are skipped.
-    undefined as unknown as string,
-    DATAVERSE_ORG_URL,
-    entitySet,
-    id,
-    column,
-    base64,
-    fileName
-  );
+  const res = await client.uploadFileToRecord(entitySet, id, column, fileName, base64ToBytes(base64));
   if (!res.success) fail('file upload', entitySet, res.error);
+}
+
+/** Downloads the content of a File column of a row. */
+export async function downloadFileColumn(entitySet: string, id: string, column: string): Promise<Uint8Array> {
+  const res = await client.downloadFileFromRecord(entitySet, id, column);
+  if (!res.success) fail('file download', entitySet, res.error);
+  return res.data;
 }

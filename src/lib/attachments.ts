@@ -1,7 +1,6 @@
 import type { Ipd_visits } from '../generated/models/Ipd_visitsModel';
 import type { Morbidit_casescenarioattachments } from '../generated/models/Morbidit_casescenarioattachmentsModel';
-import { MicrosoftDataverseService } from '../generated/services/MicrosoftDataverseService';
-import { DATAVERSE_ORG_URL, uploadFileColumn } from './dataverse';
+import { downloadFileColumn, uploadFileColumn } from './dataverse';
 import { Morbidit_casescenarioattachmentsService } from './tables';
 
 /**
@@ -90,11 +89,6 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-function fail(op: string, error: unknown): never {
-  const detail = error instanceof Error ? error.message : JSON.stringify(error);
-  throw new Error(`Attachment ${op} failed: ${detail}`);
-}
-
 /** Creates the row, uploads the file content, then flags it Pending so the flow copies it to SharePoint. */
 export async function uploadAttachment(opts: { caseId: string; scenarioId: string; patient: Ipd_visits | null; file: File; createdOn: Date; index?: number }): Promise<CaseAttachment> {
   const { caseId, scenarioId, patient, file, createdOn, index } = opts;
@@ -126,26 +120,7 @@ export async function uploadAttachment(opts: { caseId: string; scenarioId: strin
 
 /** Downloads the copy kept in Dataverse and hands it to the browser as a file. */
 export async function downloadAttachment(att: CaseAttachment): Promise<void> {
-  const approxBytes = ((att.morbidit_filesizekb || 0) + 1) * 1024;
-  const res = await MicrosoftDataverseService.GetEntityFileImageFieldContentWithOrganization(
-    `bytes=0-${approxBytes}`,
-    DATAVERSE_ORG_URL,
-    ENTITY_SET,
-    att.morbidit_casescenarioattachmentid,
-    FILE_COLUMN
-  );
-  if (!res.success) fail('download', res.error);
-  const data = res.data as unknown;
-  let bytes: Uint8Array;
-  if (data instanceof Uint8Array) bytes = data;
-  else if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
-  else if (typeof data === 'string') {
-    // Image responses come back base64-encoded.
-    const bin = window.atob(data);
-    bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  } else throw new Error('Attachment download returned no content');
-
+  const bytes = await downloadFileColumn(ENTITY_SET, att.morbidit_casescenarioattachmentid, FILE_COLUMN);
   const blob = new Blob([bytes as BlobPart], { type: att.morbidit_filetype || 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

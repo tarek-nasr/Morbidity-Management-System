@@ -25,6 +25,28 @@ const root = (() => {
   }
   return path.resolve(kitDir, '..', '..');
 })();
+/**
+ * Version shown at the bottom of the sidebar (src/appVersion.ts). Every web resource build bumps the
+ * last number in Webresource/version.json (1.0.4 -> 1.0.5); edit the file by hand to change the
+ * first two. The Code App build (vite.config.ts) only reads it.
+ */
+function bumpVersion(): string {
+  const file = path.resolve(root, 'Webresource', 'version.json');
+  let version = '1.0.0';
+  try {
+    version = JSON.parse(fs.readFileSync(file, 'utf8')).version || version;
+  } catch {
+    // No file yet: start at 1.0.1.
+  }
+  const parts = version.split('.').map((n) => parseInt(n, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  parts[parts.length - 1] += 1;
+  const next = parts.join('.');
+  fs.writeFileSync(file, JSON.stringify({ version: next }, null, 2) + '\n');
+  console.log(`[webresource] Version ${version} -> ${next}`);
+  return next;
+}
+
 const norm = (p: string) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
 
 /**
@@ -89,7 +111,7 @@ export default defineConfig({
       { find: /^@microsoft\/power-apps\/data$/, replacement: path.resolve(kitDir, 'shims/power-apps-data.ts') },
     ],
   },
-  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  define: { 'process.env.NODE_ENV': JSON.stringify('production'), __APP_VERSION__: JSON.stringify(bumpVersion()) },
   build: {
     // Everything lives in Webresource/: index.html (built), MIGRATION-REPORT.md and kit/.
     // emptyOutDir must stay false, or the build would delete the kit and the report.

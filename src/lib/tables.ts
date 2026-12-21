@@ -1,5 +1,5 @@
 /**
- * Table services for the M&M Dataverse environment (see dataverse.ts). They keep the names and
+ * Table services for the app's Dataverse tables (see dataverse.ts). They keep the names and
  * call shapes of the generated per-table services, so screens only change their import.
  */
 import { dataverseTable } from './dataverse';

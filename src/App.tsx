@@ -9,6 +9,7 @@ import Dashboard from './screens/Dashboard';
 import Registry from './screens/Registry';
 import NewRequest from './screens/NewRequest';
 import CaseDetails from './screens/CaseDetails/CaseDetails';
+import { APP_VERSION } from './appVersion';
 
 function AppShell() {
   const [view, setView] = useState<ViewName>('registry');
@@ -93,6 +94,7 @@ function AppShell() {
             New Request
           </button>
         </div>
+        {APP_VERSION && <div className="sidebar-version">Version {APP_VERSION}</div>}
       </div>
 
       <div className="app-main">
